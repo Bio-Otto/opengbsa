@@ -300,8 +300,19 @@ class SimpleLigandStructure:
             ax.text(center[0], center[1], "Ligand", ha='center', va='center')
             return {}
             
-        # Find bonds
+        # Find bonds. Hydrogens on carbon are left out of the drawing (they stay in
+        # the interaction detection); hydrogens on N, O and S are drawn and labelled.
         bonds = self.find_bonds()
+        partners = {}
+        for a, b in bonds:
+            partners.setdefault(a, []).append(b)
+            partners.setdefault(b, []).append(a)
+        hidden = {aid for aid, info in self.atom_coords.items()
+                  if info['element'] == 'H'
+                  and not any(self.atom_coords[p]['element'] in ('N', 'O', 'S') for p in partners.get(aid, []))}
+        if hidden:
+            coords_2d = {aid: xy for aid, xy in coords_2d.items() if aid not in hidden}
+            bonds = [(a, b) for a, b in bonds if a not in hidden and b not in hidden]
         
         # Scale coordinates to fit within the specified radius
         all_coords = np.array(list(coords_2d.values()))
@@ -2187,7 +2198,7 @@ class HybridProtLigMapper:
             i for i in self.interactions['donor_pi']
             if i['protein_residue'].resname in neg_charged and i['distance'] < 5.5
         ]
-    def run_analysis(self, output_file=None, use_dssp=True, generate_report=False, report_file=None):
+    def run_analysis(self, output_file=None, use_dssp=True, generate_report=False, report_file=None, title=None):
         """
         Run the complete analysis pipeline.
         
@@ -2202,6 +2213,8 @@ class HybridProtLigMapper:
         report_file : str, optional
             Path where the report will be saved. If None but generate_report is True,
             a default path will be used.
+        title : str, optional
+            Title of the figure (default: built from the structure file name).
         """
         if output_file is None:
             base_name = os.path.splitext(os.path.basename(self.structure_file))[0]
@@ -2247,7 +2260,7 @@ class HybridProtLigMapper:
         
         # Generate visualization
         print("Generating visualization...")
-        viz_file = self.visualize(output_file=output_file)
+        viz_file = self.visualize(output_file=output_file, title=title)
         
         # Generate text report if requested
         if generate_report:

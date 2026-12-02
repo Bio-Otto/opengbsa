@@ -2348,7 +2348,10 @@ class GBSACalculator(GBSAForceManager):
             # Run PandaMap (suppress printed output if needed)
             mapper = HybridProtLigMapper(str(patched_pdb), ligand_resname=ligand_resname)
             # PandaMap writes its 2D map to the current directory unless told otherwise
-            mapper.run_analysis(output_file=str(Path(output_dir) / "pandamap_interactions.png"))
+            title = f"Interactions of {ligand_resname}"
+            if getattr(self, 'input_name', None):
+                title += f" ({self.input_name})"
+            mapper.run_analysis(output_file=str(Path(output_dir) / "pandamap_interactions.png"), title=title)
             
             pandamap_html = output_dir / "structure_3d.html"
             create_pandamap_3d_viz(mapper, output_file=str(pandamap_html))
@@ -3800,6 +3803,7 @@ class GBSACalculator(GBSAForceManager):
         # a .tpr or other native topology.
         if original_complex_pdb is None:
             original_complex_pdb = complex_pdb
+        self.input_name = Path(str(original_complex_pdb)).name    # titles of figures
         if output_dir:
             self.work_dir = Path(output_dir)
         # a progress line every print_interval frames (at least every frame)

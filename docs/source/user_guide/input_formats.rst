@@ -96,8 +96,8 @@ GROMACS
 A ``.top`` is converted to Amber topologies with ParmEd, with the ``.gro`` of
 the same folder (same name preferred) for the coordinates and with every file
 it ``#include``\ s. The converted files ``<name>_solvated.prmtop``,
-``<name>_dry.prmtop``, ``receptor.prmtop`` and ``ligand.prmtop`` are written next
-to the ``.top``. For this split the ligand residue must be named ``LIG``,
+``<name>_dry.prmtop``, ``receptor.prmtop`` and ``ligand.prmtop`` are written to
+``gromacs_conversion/`` in the results folder. For this split the ligand residue must be named ``LIG``,
 ``UNL`` or ``UNK``. GB radii are assigned for the chosen GB model, because
 GROMACS topologies have none.
 

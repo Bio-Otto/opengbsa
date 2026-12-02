@@ -35,7 +35,7 @@ and the entropy estimate.
     ├── per_residue_heatmap.png                         top residues frame by frame
     ├── interactive_report.html                         all results in one web page
     ├── hotspots.pdb, view_binding.pml                  PyMOL view coloured by contribution
-    │   (with the optional package PandaMap)
+    │   (with Biopython, which the bundled PandaMap needs)
     ├── pandamap_interactions.png                       2D map of the ligand's contacts
     ├── structure_3d.html                               3D view of the binding site, shown in the report
     ├── cache/                                          parameterised systems reused within the run
@@ -197,6 +197,6 @@ Intermediate files
 
 ``temp_from_traj.pdb`` (first frame), ``temp_from_prmtop.pdb`` and
 ``temp_fixed_for_panda.pdb`` are structures that the run writes for the
-viewers; they can be deleted. A converted GROMACS topology is written next to
-the ``.top`` file, and a converted OpenMM System to ``openmm_system/`` in the
-results folder.
+viewers; they can be deleted. A converted GROMACS topology is written to
+``gromacs_conversion/`` and a converted OpenMM System to ``openmm_system/`` in
+the results folder.
