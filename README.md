@@ -31,12 +31,15 @@ as well as plain PDB files, and it needs no AmberTools installation.
 ## Installation
 
 ```bash
-conda create -n opengbsa -c bio-otto -c conda-forge python=3.10 opengbsa
+conda create -n opengbsa -c bio-otto -c conda-forge python=3.12 opengbsa
 conda activate opengbsa
 opengbsa --check-deps
 ```
 
-Packages exist for Linux x86-64 and macOS on Apple Silicon. For GPUs, match
+Packages exist for Linux x86-64 and macOS on Apple Silicon, for Python 3.10 to
+3.14. `opengbsa` installs everything. `opengbsa-base` is the Native Mode core
+without AmberTools, OpenFF, RDKit, ProLIF or MDAnalysis (1.4 GB instead of
+4.3 GB on Linux). The core also installs with pip: `pip install "opengbsa[tpr]"`. For GPUs, match
 the CUDA runtime to the driver (`conda install -c conda-forge "cuda-version=12.9"`
 for a driver that supports CUDA 12.9); see the
 [installation guide](https://opengbsa.readthedocs.io/en/latest/installation.html).

@@ -90,6 +90,7 @@ def test_quasiharmonic_entropy_is_stored(tmp_path):
 
 def _peptide_dimer(tmp_path):
     """Two ACE-ALA-NH2 peptides 6 A apart, chains A and B, with a 3-frame trajectory."""
+    pytest.importorskip("openff.toolkit")    # Coordinate Mode needs the 'coordinate' extra
     import openff.toolkit
     src = Path(openff.toolkit.__file__).parent / "data" / "proteins" / "ace-ala-nh2.pdb"
     if not src.exists():

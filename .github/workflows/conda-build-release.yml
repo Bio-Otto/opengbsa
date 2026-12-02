@@ -33,12 +33,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ['3.10']
-        os: [ubuntu-latest, macos-14]
+        python-version: ['3.10', '3.11', '3.12', '3.13', '3.14']
+        os: [ubuntu-latest, macos-15]
         include:
           - os: ubuntu-latest
             label: linux-64
-          - os: macos-14
+          - os: macos-15
             label: osx-arm64
 
     steps:
@@ -69,6 +69,16 @@ jobs:
             -c conda-forge \
             "python=${{ matrix.python-version }}" "conda-build>=26" conda-libmamba-solver anaconda-client
           conda run -n buildenv python --version
+
+      - name: Fetch the TprParser wheel (Linux; conda-build gives pip no index)
+        if: runner.os == 'Linux'
+        shell: bash -el {0}
+        run: |
+          python -m pip download --no-deps --only-binary=:all: \
+            --python-version "${{ matrix.python-version }}" \
+            --platform manylinux_2_28_x86_64 \
+            "tprparser==0.1.66" -d conda-recipe/wheels
+          ls -la conda-recipe/wheels
 
       - name: Build conda package
         shell: bash -el {0}
@@ -128,14 +138,28 @@ jobs:
           ENV_PREFIX="${CONDA}/envs/buildenv"
           "${ENV_PREFIX}/bin/python" -m conda_index "$(pwd)/build_output"
 
+          # Native Mode core: no AmberTools, OpenFF, RDKit, ProLIF or MDAnalysis
+          conda create -y -n smoke_base \
+            -c "$(pwd)/build_output" \
+            -c conda-forge \
+            "opengbsa-base" "python=${{ matrix.python-version }}"
+          conda run -n smoke_base python -c "import openmm; print('openmm', openmm.__version__)"
+          conda run -n smoke_base python -c "from mmgbsa._version import __version__; print('opengbsa', __version__)"
+          conda run -n smoke_base opengbsa --help
+          conda run -n smoke_base opengbsa --version
+          conda run -n smoke_base python -c "import importlib.util as u; [print(m, 'present' if u.find_spec(m) else 'absent') for m in ('TprParser', 'openff', 'rdkit', 'prolif', 'MDAnalysis')]"
+          # pip check also lists other packages' own metadata (mdtraj's netcdf4, which
+          # conda-forge's mdtraj does not need); fail only on OpenGBSA or TprParser.
+          conda run -n smoke_base python -m pip check > pip_check.txt 2>&1 || true
+          cat pip_check.txt
+          if grep -qiE "opengbsa|tprparser" pip_check.txt; then exit 1; fi
+
+          # Everything
           conda create -y -n smoke \
             -c "$(pwd)/build_output" \
             -c conda-forge \
             "opengbsa" "python=${{ matrix.python-version }}"
-
-          conda run -n smoke python -c "import openmm; print('openmm', openmm.__version__)"
-          conda run -n smoke python -c "from mmgbsa._version import __version__; print('opengbsa', __version__)"
-          conda run -n smoke opengbsa --help
+          conda run -n smoke python -c "import openff.toolkit, openmmforcefields, prolif; from mmgbsa._version import __version__; print('opengbsa', __version__)"
           conda run -n smoke opengbsa --version
 
   release:

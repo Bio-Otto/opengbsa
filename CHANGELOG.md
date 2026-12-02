@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.24] - 2026-12-02
+
+The force-field terms of every input route, checked against the MD engine; a Native Mode core without AmberTools; Python 3.10 to 3.14 and NumPy 2.
+
+### Fixed
+- **GROMACS `.tpr` input now applies pair-specific Lennard-Jones terms** (CHARMM NBFIX, `[ nonbond_params ]`). TprParser returns one LJ parameter set per atom type; OpenGBSA now reads the matrix of all atom-type pairs and the type of every atom from the file itself and accepts them only when they reproduce TprParser's values (identical to `gmx dump` on six CHARMM36 systems). Before, the NBFIX terms were dropped and a warning appeared only when CMAP terms were present. On pembrolizumab-PD-1 the `.tpr` route now gives the binding enthalpy of the Amber topology converted from the `.top` (20 frames, largest difference 0.001 kcal/mol); before it was 2.24 kcal/mol more negative, all in van der Waals. No result of the OpenGBSA paper used `.tpr` input.
+- **`.tpr` input: the 1-4 pairs** use the file's own parameters and fudgeQQ (CHARMM's 1-4 Lennard-Jones, Amber's fudgeLJ) instead of being derived from the dihedrals, and **harmonic force constants** of bonds, angles, Urey-Bradley terms and impropers are halved for GROMACS' ½k convention (they were twice too large). Both act within a molecule and cancel in binding enthalpies; absolute energies of complex, receptor and ligand change. Angles, Urey-Bradley, dihedrals, impropers and 1-4 pairs now equal those of GROMACS 2025.2 within 0.01 kJ/mol (`test/unit/test_tpr_terms.py`).
+- Urey-Bradley terms of `.tpr` structures were filed in the wrong ParmEd list, so `Structure.copy()` failed; `split_components` worked around it by deleting every Urey-Bradley term. The terms are now kept, in the complex and in its components alike.
+- `--check-deps` reported optional packages as missing dependencies and pointed to the documentation's `requirements.txt`. It now lists the required packages and, separately, each optional one with the feature it enables.
+- PandaMap's interaction map was titled after a temporary file (`temp_fixed_for_panda`); the title now names the ligand and the input file. Hydrogens on carbon are no longer drawn and labelled in the ligand sketch.
+
+### Added
+- **Force-field term summary:** every Native Mode run writes to the log which terms the topology carries (bonds, angles, Urey-Bradley, dihedrals, impropers, CMAP, 1-4 pairs, pair-specific Lennard-Jones terms) and, for a `.tpr`, which were not read (CMAP). The user guide has a table of the terms each input route reads and how they compare with the MD engine.
+- **`opengbsa-base`** conda package: Native Mode without AmberTools, OpenFF, RDKit, ProLIF or MDAnalysis (1.4 GB, 134 packages on Linux with Python 3.12). The `opengbsa` package installs it together with Coordinate Mode and the interaction analysis (4.3 GB, 284 packages with CPU-only PyTorch; the 0.0.23 dependency set was 4.2 GB, 374 packages with Python 3.10).
+- **pip:** the Native Mode core is the default install; extras `tpr`, `coordinate`, `analysis` and `all`.
+- Conda packages and CI tests for Python 3.10, 3.11, 3.12, 3.13 and 3.14 on Linux and macOS, a CI job with the core alone and one that installs the built wheel with pip.
+
+### Changed
+- `requires-python` is `>=3.10` and the classifiers list 3.10 to 3.14 (they listed 3.8 to 3.11 while only 3.10 was tested).
+- NumPy below 2 is no longer required: the tests pass with NumPy 2.2 to 2.5.
+- TprParser: the Linux wheel comes from PyPI for every Python version; the bundled copy no longer declares `typing_extensions<=4.12.2`, which TprParser does not need and which `pip check` reported as a conflict.
+- The bundled PandaMap no longer checks PyPI for a newer standalone PandaMap.
+- matplotlib-base and seaborn-base replace matplotlib and seaborn in the conda packages (no Qt).
+
 ## [0.0.23] - 2026-10-30
 
 Every option checked against what it does, the defects found fixed, and a user guide that explains each option.

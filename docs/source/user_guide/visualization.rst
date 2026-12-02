@@ -53,8 +53,9 @@ Interactive report
 ``interactive_report.html`` collects the results in one page that opens in any
 browser, without a server. It has a summary table with the binding enthalpy,
 the entropy estimate and the free energy, zoomable time series of every term,
-the average terms, the per-residue table and, when the optional package
-PandaMap is installed (``pip install pandamap``), a 3D view of the binding site.
+the average terms, the per-residue table and, when Biopython is installed (it
+comes with the ``opengbsa`` conda package and the ``analysis`` extra), a 3D view
+of the binding site drawn by the bundled PandaMap.
 Every plot can be exported with the camera button.
 
 .. figure:: ../_static/figures/html_report.png

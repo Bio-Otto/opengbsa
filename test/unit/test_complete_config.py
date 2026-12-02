@@ -12,62 +12,6 @@ import warnings
 # Suppress warnings
 warnings.filterwarnings('ignore')
 
-# Mock dependencies if not available
-import sys
-from unittest.mock import MagicMock
-
-def mock_dependencies():
-    """Mock missing dependencies for testing configuration logic"""
-    modules_to_mock = [
-        'pandas', 
-        'numpy', 
-        'scipy',
-        'scipy.stats',
-        'scipy.spatial',
-        'scipy.interpolate',
-        'scipy.constants',
-        'matplotlib',
-        'matplotlib.pyplot',
-        'seaborn',
-        'openmm', 
-        'simtk.openmm',
-        'openmm.app',
-        'openmm.unit',
-        'mdtraj',
-        'openff',
-        'openff.toolkit',
-        'openff.toolkit.topology',
-        'openff.toolkit.typing.engines.smirnoff', 
-        'openmmforcefields',
-        'openmmforcefields.generators'
-    ]
-    
-    for module_name in modules_to_mock:
-        if module_name not in sys.modules:
-            try:
-                # Try import
-                __import__(module_name)
-            except (ImportError, AttributeError):
-                # Mock if missing
-                mock = MagicMock()
-                # Hack to make it look like a package
-                mock.__path__ = []
-                mock.__spec__ = MagicMock()
-                sys.modules[module_name] = mock
-                
-                # Ensure parent packages exist
-                if '.' in module_name:
-                    parts = module_name.split('.')
-                    # Ensure all parents are in sys.modules
-                    for i in range(1, len(parts)):
-                        parent = '.'.join(parts[:i])
-                        if parent not in sys.modules:
-                            parent_mock = MagicMock()
-                            parent_mock.__path__ = []
-                            parent_mock.__spec__ = MagicMock()
-                            sys.modules[parent] = parent_mock
-
-mock_dependencies()
 
 def test_complete_configuration():
     """Test the complete configuration file"""

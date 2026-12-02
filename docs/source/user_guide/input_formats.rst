@@ -3,8 +3,9 @@ Input formats and modes
 
 OpenGBSA needs two things: a description of the system and an MD trajectory.
 How the system is described decides the mode. In **Native Mode** OpenGBSA
-reads the topology that was used for the simulation, so the energies use
-exactly that force field. In **Coordinate Mode** the input has coordinates but
+reads the topology that was used for the simulation, so the energies use that
+force field with the terms listed under `Force-field terms by input`_. In
+**Coordinate Mode** the input has coordinates but
 no topology, and OpenGBSA builds the topology itself from a force field. The
 mode follows from the file given as ``input_files.complex_pdb``; there is no
 separate switch.
@@ -95,15 +96,18 @@ GROMACS
 A ``.top`` is converted to Amber topologies with ParmEd, with the ``.gro`` of
 the same folder (same name preferred) for the coordinates and with every file
 it ``#include``\ s. The converted files ``<name>_solvated.prmtop``,
-``<name>_dry.prmtop``, ``receptor.prmtop`` and ``ligand.prmtop`` are written next
-to the ``.top``. For this split the ligand residue must be named ``LIG``,
+``<name>_dry.prmtop``, ``receptor.prmtop`` and ``ligand.prmtop`` are written to
+``gromacs_conversion/`` in the results folder. For this split the ligand residue must be named ``LIG``,
 ``UNL`` or ``UNK``. GB radii are assigned for the chosen GB model, because
 GROMACS topologies have none.
 
-A ``.tpr`` is read directly with TprParser. For CHARMM force fields use the
-``.top``: the ``.tpr`` reader takes one Lennard-Jones parameter set per atom
-type and so cannot apply CHARMM's pair-specific corrections (NBFIX). OpenGBSA
-warns in that case.
+A ``.tpr`` is read directly with TprParser, which needs the optional
+``tprparser`` package (see :doc:`../installation`). OpenGBSA reads the
+Lennard-Jones matrix of all atom-type pairs from the file itself, so
+pair-specific terms such as CHARMM's NBFIX are applied, and it reads the 1-4
+pairs with their own parameters. CMAP is not read from a ``.tpr``; the next
+section lists what this means. For absolute energies of a CHARMM system use the
+``.top``.
 
 .. _charmm-namd:
 
@@ -146,6 +150,65 @@ set). Systems whose force field uses only the standard OpenMM forces convert
 exactly. A ``CustomNonbondedForce`` or another custom force, for example the
 NBFIX terms of a CHARMM system built in OpenMM, cannot be converted; OpenGBSA
 then stops and asks for the original topology.
+
+Force-field terms by input
+--------------------------
+
+Every Native Mode run writes the terms it read to the log, for example for a
+CHARMM36 ``.tpr``::
+
+    Force-field terms read from prod.tpr:
+      bonds, angles, Urey-Bradley: 68413, 9668, 4271
+      proper dihedrals, impropers, CMAP: 13652, 862, 0
+      1-4 pairs: 13964 from the topology
+      Lennard-Jones: Lorentz-Berthelot, 3 pair-specific terms (NBFIX)
+      not read from the .tpr: 341 CMAP
+
+.. list-table::
+   :header-rows: 1
+   :widths: 22 30 48
+
+   * - Input
+     - Read with
+     - Terms that differ from the MD engine
+   * - Amber or chamber ``.prmtop``
+     - ParmEd
+     - none
+   * - GROMACS ``.top``
+     - ParmEd, written as an Amber or chamber ``.prmtop``
+     - CMAP, Urey-Bradley, NBFIX and CHARMM 1-4 Lennard-Jones are kept. When
+       ParmEd writes the chamber file, the 1-4 Lennard-Jones term of pairs
+       that contain an atom without charge, such as proline CD or the CG of
+       phenylalanine and tyrosine, becomes zero.
+   * - GROMACS ``.tpr``
+     - TprParser and OpenGBSA's reader of the Lennard-Jones pair matrix
+     - CMAP is not read. Dihedrals other than periodic (function 1, 4, 9) and
+       harmonic improper (function 2) ones, such as Ryckaert-Bellemans, are
+       not read. Constrained bonds, which GROMACS gives no energy, get a
+       harmonic term of 340 kcal/mol/Å\ :sup:`2` at the constraint length.
+   * - CHARMM/NAMD ``.psf``
+     - ParmEd with the parameter files
+     - none
+   * - OpenMM ``.xml``
+     - ParmEd, written as an Amber ``.prmtop``
+     - custom forces cannot be converted; the run stops
+   * - ``.pdb`` or ``.gro`` (Coordinate Mode)
+     - OpenMM force fields
+     - the topology is rebuilt (`Coordinate Mode`_)
+
+CMAP, the constrained bonds and the other bonded terms act within one molecule.
+In MM/GBSA on a single trajectory the receptor and the ligand are taken from
+the frames of the complex, so these terms cancel exactly in binding enthalpies
+and in per-residue binding contributions. Only the absolute energies of the
+complex, the receptor and the ligand contain them. The Lennard-Jones pair
+terms act between molecules and do not cancel.
+
+On a CHARMM36 test system the angle, Urey-Bradley, dihedral and improper
+energies of both GROMACS routes equal those of GROMACS 2025.2 within 0.01
+kJ/mol, and so does the CMAP energy of the ``.top`` route. The 1-4 energy of
+the ``.tpr`` route equals that of GROMACS as well
+(``test/unit/test_tpr_terms.py``); that of the ``.top`` route is 10.6 kJ/mol
+lower because of the zeroed pairs.
 
 .. _coordinate-mode:
 

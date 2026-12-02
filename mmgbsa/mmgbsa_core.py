@@ -375,7 +375,7 @@ class StructureManager:
         struct.opengbsa_radii_set = radii_set
         # CHARMM-family topology? Decides MMPBSA.py's solvent dielectric under
         # amber_compatible (its sander path, 80.0, serves CHARMM/chamber topologies).
-        # Tagged here because split_components later clears Urey-Bradley terms.
+        # Tagged at load, from the topology as read.
         struct.opengbsa_charmm_like = bool(
             is_charmm_origin or isinstance(struct, pmd.amber.ChamberParm)
             or len(getattr(struct, 'urey_bradleys', [])) or len(getattr(struct, 'cmaps', [])))
@@ -383,7 +383,59 @@ class StructureManager:
         # Implicit solvent and GBSA evaluation does not support explicit waters inside the structural force tree.
         # Stripping is now handled deliberately in the main pipeline AFTER exporting the solvated PDB for MDTraj
 
+        if prmtop_path:
+            StructureManager.log_terms(struct, Path(prmtop_path).name)
         return struct
+
+    @staticmethod
+    def term_summary(struct):
+        """Force-field terms a loaded topology carries, and those it could not read.
+
+        Returns a list of (term, how it is treated) for the run log. Terms acting
+        within one molecule (bonded terms, CMAP, 1-4 pairs) cancel in binding
+        enthalpies and per-residue binding contributions; the Lennard-Jones pair
+        terms do not.
+        """
+        import parmed as pmd
+        n = lambda name: len(getattr(struct, name, []) or [])
+        n_imp = n('impropers') + sum(1 for d in struct.dihedrals if d.improper)
+        rows = [
+            ('bonds, angles, Urey-Bradley', f"{n('bonds')}, {n('angles')}, {n('urey_bradleys')}"),
+            ('proper dihedrals, impropers, CMAP',
+             f"{len(struct.dihedrals) - sum(1 for d in struct.dihedrals if d.improper) + n('rb_torsions')}, "
+             f"{n_imp}, {n('cmaps')}"),
+        ]
+        if isinstance(struct, pmd.amber.AmberParm):
+            rows.append(('1-4 pairs', 'from the dihedrals with the topology\'s 1-4 scaling'
+                         + (' and CHARMM 1-4 Lennard-Jones' if isinstance(struct, pmd.amber.ChamberParm) else '')))
+            rows.append(('Lennard-Jones', "the topology's type-pair table (includes any NBFIX)"))
+        else:
+            rows.append(('1-4 pairs', f"{n('adjusts')} from the topology" if n('adjusts')
+                         else 'derived from the dihedrals'))
+            types = {id(a.atom_type): a.atom_type for a in struct.atoms if a.atom_type is not None}
+            n_fix = sum(len(getattr(t, 'nbfix', {}) or {}) for t in types.values()) // 2
+            rows.append(('Lennard-Jones', f"Lorentz-Berthelot, {n_fix} pair-specific terms (NBFIX)"))
+        read = getattr(struct, 'opengbsa_terms', None)
+        if read is not None:
+            not_read = [f"{read['cmap_not_read']} CMAP" if read['cmap_not_read'] else '',
+                        f"{read['dihedrals_not_read']} dihedrals of another functional form"
+                        if read['dihedrals_not_read'] else '',
+                        'the pair-specific Lennard-Jones terms' if read['lj_pair_terms'] is None else '']
+            not_read = [s for s in not_read if s]
+            rows.append(('not read from the .tpr', ', '.join(not_read) if not_read else 'none'))
+        return rows
+
+    @staticmethod
+    def log_terms(struct, source):
+        """Write the term summary of a loaded topology to the run log."""
+        try:
+            rows = StructureManager.term_summary(struct)
+        except Exception as e:                       # the summary must never stop a run
+            log.warning(f"Could not summarise the force-field terms of {source}: {e}")
+            return
+        log.info(f"Force-field terms read from {source}:")
+        for term, how in rows:
+            log.info(f"  {term}: {how}")
 
     @staticmethod
     def split_components(complex_structure, ligand_resname='LIG', ligand_indices=None):
@@ -407,15 +459,6 @@ class StructureManager:
             tuple: (receptor_structure, ligand_structure)
         """
         import parmed as pmd
-        # WORKAROUND (ParmEd bug): TPR-origin CHARMM structures carry
-        # Urey-Bradley type indices that can exceed the deduplicated type
-        # list produced by Structure.copy(), raising IndexError in
-        # parmed/structure.py. UB terms are intramolecular and cancel
-        # exactly between complex and components in MMGBSA deltas, so
-        # dropping UB bonds entirely (for the complex and both split
-        # structures alike) is numerically safe. (Clear the TrackedList in
-        # place; assigning a plain list breaks ParmEd's change-tracking.)
-        complex_structure.urey_bradleys.clear()
         # Create copies to avoid mutating original. An Amber topology is split
         # as its own class (a full copy keeps the prmtop data that its strip()
         # rebuilds): a generic Structure copy of a CHARMM ChamberParm loses the
@@ -2305,7 +2348,10 @@ class GBSACalculator(GBSAForceManager):
             # Run PandaMap (suppress printed output if needed)
             mapper = HybridProtLigMapper(str(patched_pdb), ligand_resname=ligand_resname)
             # PandaMap writes its 2D map to the current directory unless told otherwise
-            mapper.run_analysis(output_file=str(Path(output_dir) / "pandamap_interactions.png"))
+            title = f"Interactions of {ligand_resname}"
+            if getattr(self, 'input_name', None):
+                title += f" ({self.input_name})"
+            mapper.run_analysis(output_file=str(Path(output_dir) / "pandamap_interactions.png"), title=title)
             
             pandamap_html = output_dir / "structure_3d.html"
             create_pandamap_3d_viz(mapper, output_file=str(pandamap_html))
@@ -3757,6 +3803,7 @@ class GBSACalculator(GBSAForceManager):
         # a .tpr or other native topology.
         if original_complex_pdb is None:
             original_complex_pdb = complex_pdb
+        self.input_name = Path(str(original_complex_pdb)).name    # titles of figures
         if output_dir:
             self.work_dir = Path(output_dir)
         # a progress line every print_interval frames (at least every frame)

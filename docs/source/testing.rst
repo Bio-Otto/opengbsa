@@ -42,7 +42,7 @@ Install the conda package as described in :doc:`installation`, then:
 
     conda activate opengbsa
     opengbsa --version
-    opengbsa --check-deps            # ends with "All dependencies are available!"
+    opengbsa --check-deps            # ends with "All required dependencies are available."
     python -m openmm.testInstallation  # lists the platforms that work
 
 ``testInstallation`` may print lines such as ``1 warning generated.`` while it

@@ -204,109 +204,46 @@ def round_to_significant_figures(value: float, sig_figs: int = 3) -> float:
     
     return round(value, sig_figs - int(np.floor(np.log10(abs(value)))) - 1)
 
-def check_dependencies() -> Dict[str, bool]:
+# (module to import, package name, what an optional package enables; None = required)
+DEPENDENCIES = [
+    ('openmm', 'openmm', None),
+    ('mdtraj', 'mdtraj', None),
+    ('parmed', 'parmed', None),
+    ('numpy', 'numpy', None),
+    ('scipy', 'scipy', None),
+    ('pandas', 'pandas', None),
+    ('matplotlib', 'matplotlib', None),
+    ('seaborn', 'seaborn', None),
+    ('plotly', 'plotly', None),
+    ('yaml', 'pyyaml', None),
+    ('pooch', 'pooch', None),
+    ('TprParser', 'tprparser', 'GROMACS .tpr input'),
+    ('openff.toolkit', 'openff-toolkit', 'Coordinate Mode'),
+    ('openmmforcefields', 'openmmforcefields', 'Coordinate Mode'),
+    ('rdkit', 'rdkit', 'Coordinate Mode, interaction analysis'),
+    ('prolif', 'prolif', 'interaction analysis'),
+    ('MDAnalysis', 'MDAnalysis', 'interaction analysis'),
+    ('Bio', 'biopython', 'PandaMap interaction figure'),
+]
+
+
+def check_dependencies() -> Dict[str, tuple]:
     """
-    Check if required dependencies are available.
-    
+    Import every dependency.
+
     Returns:
-        Dictionary with dependency availability
+        {package name: (importable, what it enables if optional, else None)}
     """
-    dependencies = {
-        'openmm': False,
-        'mdtraj': False,
-        'numpy': False,
-        'pandas': False,
-        'matplotlib': False,
-        'seaborn': False,
-        'yaml': False,
-        'rdkit': False,
-        'MDAnalysis': False,
-        'parmed': False,
-        'pooch': False,
-        'openff-toolkit': False,
-        'openmmforcefields': False
-    }
-    
-    try:
-        import openmm
-        dependencies['openmm'] = True
-    except ImportError:
-        pass
-    
-    try:
-        import mdtraj
-        dependencies['mdtraj'] = True
-    except ImportError:
-        pass
-    
-    try:
-        import numpy
-        dependencies['numpy'] = True
-    except ImportError:
-        pass
-    
-    try:
-        import pandas
-        dependencies['pandas'] = True
-    except ImportError:
-        pass
-    
-    try:
-        import matplotlib
-        dependencies['matplotlib'] = True
-    except ImportError:
-        pass
-    
-    try:
-        import seaborn
-        dependencies['seaborn'] = True
-    except ImportError:
-        pass
-    
-    try:
-        import yaml
-        dependencies['yaml'] = True
-    except ImportError:
-        pass
-    
-
-    try:
-        import rdkit
-        dependencies['rdkit'] = True
-    except ImportError:
-        pass
-    
-    try:
-        import MDAnalysis
-        dependencies['MDAnalysis'] = True
-    except ImportError:
-        pass
-    
-    try:
-        import parmed
-        dependencies['parmed'] = True
-    except ImportError:
-        pass
-
-    try:
-        import pooch   # downloads the test data (--fetch-test-data)
-        dependencies['pooch'] = True
-    except ImportError:
-        pass
-    
-    try:
-        import openff
-        dependencies['openff-toolkit'] = True
-    except ImportError:
-        pass
-    
-    try:
-        import openmmforcefields
-        dependencies['openmmforcefields'] = True
-    except ImportError:
-        pass
-    
-    return dependencies
+    import importlib
+    result = {}
+    for module, name, purpose in DEPENDENCIES:
+        try:
+            importlib.import_module(module)
+            ok = True
+        except Exception:
+            ok = False
+        result[name] = (ok, purpose)
+    return result
 
 def get_system_info() -> Dict[str, Any]:
     """

@@ -138,23 +138,25 @@ Documentation: https://opengbsa.readthedocs.io/
 
 def check_dependencies_command():
     """Check dependencies command."""
-    print("Checking MM/GBSA dependencies...")
+    print("Checking OpenGBSA dependencies...")
     deps = check_dependencies()
-    
-    all_available = True
-    for dep, available in deps.items():
-        status = "✓" if available else "✗"
-        print(f"  {status} {dep}")
-        if not available:
-            all_available = False
-    
-    if all_available:
-        print("\n✓ All dependencies are available!")
+    missing_required = [name for name, (ok, purpose) in deps.items() if not ok and purpose is None]
+    print("Required:")
+    for name, (ok, purpose) in deps.items():
+        if purpose is None:
+            print(f"  {'✓' if ok else '✗'} {name}")
+    print("Optional:")
+    for name, (ok, purpose) in deps.items():
+        if purpose is not None:
+            print(f"  {'✓' if ok else '-'} {name}  ({purpose})")
+
+    if not missing_required:
+        print("\n✓ All required dependencies are available. "
+              "A missing optional package disables only the feature shown next to it.")
         return 0
-    else:
-        print("\n✗ Some dependencies are missing.")
-        print("Install missing dependencies with: pip install -r requirements.txt")
-        return 1
+    print(f"\n✗ Missing required dependencies: {', '.join(missing_required)}. "
+          "Install the opengbsa-base conda package or 'pip install opengbsa'.")
+    return 1
 
 def list_test_data_command():
     """List available test/validation datasets command."""
