@@ -3,10 +3,136 @@ Native TPR Parser logic bypassing ParmEd's outdated parser.
 Works for GROMACS 2023+ (Version 137+).
 Uses the TprParser C++ Python bindings wrapper.
 """
+import struct as _struct
+
 import parmed as pmd
 import numpy as np
 
 import mdtraj as md
+
+
+def read_lj_pair_matrix(tpr_path, type_params, masses, charges, precision=4):
+    """Full atom-type-pair Lennard-Jones matrix of a .tpr and the type index of each atom.
+
+    TprParser returns one Lennard-Jones parameter set per atom type, but GROMACS
+    stores the whole type-pair matrix, which also holds the pair-specific terms
+    ([ nonbond_params ], CHARMM's NBFIX). The force-field block of the file starts
+    with atnr and ntypes, then ntypes function-type integers of which the first
+    atnr*atnr are the LJ matrix, then reppow (double), fudgeQQ (real) and the
+    parameters, c6 and c12 for each LJ entry. Each molecule type stores its atoms
+    as mass, charge, B-state mass and charge, type, B-state type, particle type,
+    residue index and atomic number, preceded by the atom and residue counts.
+    The data is big-endian.
+
+    The result is accepted only when the matrix diagonal reproduces TprParser's
+    per-type parameters and the molecule-type atom records reproduce TprParser's
+    per-atom masses and charges in system order. Returns a dict with c6 and c12
+    (atnr x atnr, kJ/mol nm^6 and nm^12), atom_type (index per atom) and fudge_qq,
+    or None when the layout is not recognised.
+    """
+    data = open(tpr_path, 'rb').read()
+    real = '>f4' if precision == 4 else '>f8'
+    rsize = 4 if precision == 4 else 8
+    type_params = np.asarray(type_params, dtype=float)
+    atnr = len(type_params)
+    n_lj = atnr * atnr
+    key = _struct.pack('>i', atnr)
+
+    # --- force-field block: the LJ matrix ---
+    pos = data.find(key)
+    lj = fudge_qq = None
+    while pos >= 0 and lj is None:
+        end = pos + 8 + 4 * n_lj
+        if end <= len(data):
+            ntypes = _struct.unpack_from('>i', data, pos + 4)[0]
+            if n_lj <= ntypes < 10_000_000:
+                ft = np.frombuffer(data, '>i4', count=n_lj, offset=pos + 8)
+                p = pos + 8 + 4 * ntypes
+                if (ft == ft[0]).all() and p + 8 + rsize + 2 * rsize * n_lj <= len(data):
+                    reppow = _struct.unpack_from('>d', data, p)[0]
+                    if reppow == 12.0:
+                        fudge_qq = float(np.frombuffer(data, real, count=1, offset=p + 8)[0])
+                        lj = np.frombuffer(data, real, count=2 * n_lj,
+                                           offset=p + 8 + rsize).astype(float).reshape(atnr, atnr, 2)
+        pos = data.find(key, pos + 1)
+    if lj is None:
+        return None
+    c6, c12 = lj[..., 0], lj[..., 1]
+    sig, eps = type_params[:, 1], type_params[:, 2]
+    if not (np.allclose(np.diag(c6), 4 * eps * sig ** 6, rtol=1e-4, atol=1e-12)
+            and np.allclose(np.diag(c12), 4 * eps * sig ** 12, rtol=1e-4, atol=1e-20)):
+        return None
+
+    # --- molecule-type atom records: the type index of each atom ---
+    masses = np.asarray(masses, dtype=float).astype(real[1:])
+    charges = np.asarray(charges, dtype=float).astype(real[1:])
+    n_atoms = len(masses)
+    layouts = [(4 * rsize + 12 + 4, 'H'), (4 * rsize + 12 + 8, 'I')]   # serializer, XDR (padded ushort)
+    blocks = []                                    # (masses, charges, types) per molecule type
+    atom_type = np.empty(n_atoms, dtype=int)
+    p = 0
+    while p < n_atoms:
+        block = next((b for b in blocks if p + len(b[0]) <= n_atoms
+                      and np.array_equal(b[0], masses[p:p + len(b[0])])
+                      and np.array_equal(b[1], charges[p:p + len(b[0])])), None)
+        if block is None:
+            pattern = np.array([masses[p], charges[p], masses[p], charges[p]], dtype=real).tobytes()
+            hit = data.find(pattern)
+            while hit >= 0 and block is None:
+                nr, nres = _struct.unpack_from('>ii', data, hit - 8) if hit >= 8 else (0, 0)
+                if 0 < nres <= nr <= n_atoms - p:
+                    for stride, tfmt in layouts:
+                        if hit + stride * nr > len(data):
+                            continue
+                        fmt = '>' + ('f' if rsize == 4 else 'd') * 4 + tfmt * 2 + 'iii'
+                        rec = [_struct.unpack_from(fmt, data, hit + k * stride) for k in range(nr)]
+                        m = np.array([r[0] for r in rec], dtype=real[1:])
+                        q = np.array([r[1] for r in rec], dtype=real[1:])
+                        t = np.array([r[4] for r in rec], dtype=int)
+                        if (np.array_equal(m, masses[p:p + nr]) and np.array_equal(q, charges[p:p + nr])
+                                and (t < atnr).all()):
+                            block = (m, q, t)
+                            blocks.append(block)
+                            break
+                hit = data.find(pattern, hit + 1)
+            if block is None:
+                return None
+        n = len(block[0])
+        reps = 1                                   # consecutive copies of this molecule
+        kmax = (n_atoms - p) // n
+        if kmax > 1:
+            mm = masses[p:p + kmax * n].reshape(kmax, n)
+            qq = charges[p:p + kmax * n].reshape(kmax, n)
+            same = (mm == block[0]).all(axis=1) & (qq == block[1]).all(axis=1)
+            reps = int(np.argmin(same)) if not same.all() else kmax
+        atom_type[p:p + reps * n] = np.tile(block[2], reps)
+        p += reps * n
+    return {'c6': c6, 'c12': c12, 'atom_type': atom_type, 'fudge_qq': fudge_qq}
+
+
+def _rmin_eps(c6, c12):
+    """Pair rmin (Angstrom) and epsilon (kcal/mol) of c6, c12 (kJ/mol nm^6, nm^12);
+    (None, None) when only one of them is zero."""
+    if c6 > 0 and c12 > 0:
+        return (2.0 * c12 / c6) ** (1.0 / 6.0) * 10.0, c6 * c6 / (4.0 * c12) / 4.184
+    if c6 == 0 and c12 == 0:
+        return 1.0, 0.0
+    return None, None
+
+
+def pair_overrides(c6, c12, rtol=1e-4):
+    """Type pairs (i < j) whose LJ parameters differ from the Lorentz-Berthelot rule of
+    the diagonal: NBFIX terms, or every pair of a force field with another combining rule."""
+    d6, d12 = np.diag(c6), np.diag(c12)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        sig = np.where(d6 > 0, (d12 / d6) ** (1 / 6), 0.0)
+        eps = np.where(d12 > 0, d6 ** 2 / (4 * d12), 0.0)
+    s = (sig[:, None] + sig[None, :]) / 2
+    e = np.sqrt(eps[:, None] * eps[None, :])
+    lb6, lb12 = 4 * e * s ** 6, 4 * e * s ** 12
+    differ = ~(np.isclose(c6, lb6, rtol=rtol, atol=1e-12) & np.isclose(c12, lb12, rtol=rtol, atol=1e-20))
+    i, j = np.nonzero(np.triu(differ, 1))
+    return list(zip(i.tolist(), j.tolist()))
 
 def load_tpr_as_parmed(tpr_path: str, xtc_path: str = None) -> pmd.Structure:
     """
@@ -75,6 +201,11 @@ def load_tpr_as_parmed(tpr_path: str, xtc_path: str = None) -> pmd.Structure:
     charges = reader.get_mq('q')
     coords = reader.get_xvf('x') # nm
     n_atoms = len(atomnames)
+    try:
+        pairmat = read_lj_pair_matrix(tpr_path, reader.get_nonbonded('type'), masses, charges,
+                                      reader.get_prec())
+    except Exception:
+        pairmat = None
 
     # --- Virtual site and Dummy Atom Detection ---
     vsites_raw = None
@@ -172,7 +303,9 @@ def load_tpr_as_parmed(tpr_path: str, xtc_path: str = None) -> pmd.Structure:
         
     # --- Bonded force field parameters (bonds/angles/dihedrals/impropers) ---
     # GROMACS reports A-state (and, for FEP topologies, B-state) parameters per
-    # entry, tagged with a GROMACS "function type" integer. Unit conversions:
+    # entry, tagged with a GROMACS "function type" integer. GROMACS writes the
+    # harmonic terms (bonds, angles, Urey-Bradley, harmonic impropers) as
+    # 1/2 k (x - x0)^2 and ParmEd as k (x - x0)^2, so their k is halved. Unit conversions:
     #   length: nm -> Angstrom (x10)
     #   bond/UB force constant: kJ/mol/nm^2 -> kcal/mol/Angstrom^2 (/4.184/100)
     #   angle force constant: kJ/mol/rad^2 -> kcal/mol/rad^2 (/4.184)
@@ -184,7 +317,7 @@ def load_tpr_as_parmed(tpr_path: str, xtc_path: str = None) -> pmd.Structure:
     def _get_bond_type(b0_nm, kb_kjmolnm2):
         """Harmonic bond/Urey-Bradley type, cached by (b0, kb) to avoid duplicate BondType objects."""
         req = b0_nm * 10.0
-        k = kb_kjmolnm2 * KJ_NM2_TO_KCAL_A2
+        k = 0.5 * kb_kjmolnm2 * KJ_NM2_TO_KCAL_A2
         key = (round(req, 6), round(k, 6))
         bt = bond_type_cache.get(key)
         if bt is None:
@@ -218,7 +351,7 @@ def load_tpr_as_parmed(tpr_path: str, xtc_path: str = None) -> pmd.Structure:
             # typical AMBER/CHARMM X-H stretch force constant, ~340 kcal/mol/A^2)
             # rather than an arbitrary placeholder, since they still contribute
             # a (small, near-equilibrium) bonded energy term.
-            b0_nm, kb = float(params[0]), 340.0 / KJ_NM2_TO_KCAL_A2
+            b0_nm, kb = float(params[0]), 2 * 340.0 / KJ_NM2_TO_KCAL_A2
             n_bonds_no_k += 1
         else:
             continue
@@ -237,7 +370,7 @@ def load_tpr_as_parmed(tpr_path: str, xtc_path: str = None) -> pmd.Structure:
     ub_type_cache = {}
 
     def _get_angle_type(theta0_deg, ktheta_kjmolrad2):
-        k = ktheta_kjmolrad2 * KJ_TO_KCAL
+        k = 0.5 * ktheta_kjmolrad2 * KJ_TO_KCAL
         key = (round(theta0_deg, 6), round(k, 6))
         at = angle_type_cache.get(key)
         if at is None:
@@ -271,7 +404,11 @@ def load_tpr_as_parmed(tpr_path: str, xtc_path: str = None) -> pmd.Structure:
                 key = (round(r13_nm * 10.0, 6), round(kub * KJ_NM2_TO_KCAL_A2, 6))
                 ubt = ub_type_cache.get(key)
                 if ubt is None:
-                    ubt = _get_bond_type(r13_nm, kub)
+                    # Urey-Bradley types belong in their own list: Structure.copy()
+                    # looks them up there by index.
+                    ubt = pmd.BondType(0.5 * kub * KJ_NM2_TO_KCAL_A2, r13_nm * 10.0)
+                    struct.urey_bradley_types.append(ubt)
+                    ubt.list = struct.urey_bradley_types
                     ub_type_cache[key] = ubt
                 ub = pmd.UreyBradley(a1, a3)
                 ub.type = ubt
@@ -292,12 +429,15 @@ def load_tpr_as_parmed(tpr_path: str, xtc_path: str = None) -> pmd.Structure:
         return dt
 
     dihedrals = reader.get_bonded('dihedrals')
+    n_dihedrals_skipped = 0
     for dih in dihedrals:
         i1, i2, i3, i4 = (int(dih[0]) - 1, int(dih[1]) - 1, int(dih[2]) - 1, int(dih[3]) - 1)
         if any(ix not in tpr_to_pmd for ix in (i1, i2, i3, i4)):
             continue
         functype = int(dih[4])
         params = dih[5:]
+        if functype not in (1, 9) or len(params) < 3:
+            n_dihedrals_skipped += 1
         if functype in (1, 9) and len(params) >= 3:
             phi0, kphi, mult = float(params[0]), float(params[1]), params[2]
             a1 = struct.atoms[tpr_to_pmd[i1]]
@@ -315,7 +455,7 @@ def load_tpr_as_parmed(tpr_path: str, xtc_path: str = None) -> pmd.Structure:
     improper_type_cache = {}
 
     def _get_improper_type(psi0_deg, kpsi_kjmolrad2):
-        k = kpsi_kjmolrad2 * KJ_TO_KCAL
+        k = 0.5 * kpsi_kjmolrad2 * KJ_TO_KCAL
         key = (round(psi0_deg, 6), round(k, 6))
         it = improper_type_cache.get(key)
         if it is None:
@@ -361,50 +501,99 @@ def load_tpr_as_parmed(tpr_path: str, xtc_path: str = None) -> pmd.Structure:
     # known, deliberate limitation of Native TPR mode (unlike .prmtop native
     # mode, which is unaffected) and should be treated as an approximation for
     # any energetics that are sensitive to backbone conformational strain.
+    n_cmap = 0
     try:
         cmaps = reader.get_bonded('cmaps')
-        if cmaps is not None and len(cmaps) > 0:
-            print(f"[TprLoader] WARNING: {len(cmaps)} CMAP backbone correction term(s) found in TPR "
-                  f"but are NOT applied in Native TPR mode (CMAP parsing is unimplemented). "
-                  f"Bonded internal energies from this system will omit the CHARMM CMAP correction. "
-                  f"For CMAP-accurate results, use .prmtop Native mode instead.")
-            # CMAP means a CHARMM force field, and CHARMM36 also defines pair-specific
-            # Lennard-Jones terms (NBFIX, GROMACS [ nonbond_params ]). The .tpr itself
-            # stores them in its full atom-type-pair LJ matrix, but this reader
-            # (TprParser) returns one LJ parameter set per atom type, so they are not
-            # applied: inter-molecular pairs such as arginine-carboxylate salt bridges
-            # lose their NBFIX (pembrolizumab-PD-1: 1.8 kcal/mol in van der Waals).
-            print("[TprLoader] WARNING: CHARMM force field detected. Pair-specific "
-                  "Lennard-Jones terms (NBFIX, [ nonbond_params ]) are stored in the .tpr, "
-                  "but OpenGBSA's .tpr reader takes one Lennard-Jones parameter set per atom "
-                  "type and does NOT apply them; binding energies across salt bridges will "
-                  "differ from the force field. Use the GROMACS .top (read with ParmEd, "
-                  "which keeps NBFIX) for exact CHARMM36 energies.")
+        n_cmap = 0 if cmaps is None else len(cmaps)
     except Exception:
         pass
+    if n_cmap:
+        print(f"[TprLoader] WARNING: {n_cmap} CMAP backbone correction term(s) found in the .tpr "
+              f"are NOT applied (CMAP is not read from .tpr files). CMAP acts within one "
+              f"molecule, so it cancels in binding enthalpies and per-residue binding "
+              f"contributions, but the absolute energies of complex, receptor and ligand lack "
+              f"it. Use the GROMACS .top or an Amber/chamber .prmtop to include CMAP.")
 
-    # Nonbonded LJ parameters
-    lj = reader.get_nonbonded('lj')
+    # Nonbonded LJ parameters. With the type-pair matrix of the .tpr (see
+    # read_lj_pair_matrix) every .tpr atom type gets its own AtomType, so that the
+    # pair-specific terms (NBFIX, [ nonbond_params ], or any pair that does not follow
+    # the Lorentz-Berthelot rule) can be attached to it; ParmEd then tabulates them.
+    # atom.type keeps the atom name: the LCPO typing reads it.
+    lj = np.asarray(reader.get_nonbonded('lj'), dtype=float)
+    type_names = reader.get_name('type')
     atom_types = {}
     for pmd_idx, i in enumerate(use_indices):
         atom = struct.atoms[pmd_idx]
-        lj_data = lj[i]
-        type_idx = int(lj_data[0])
-        sigma_nm = lj_data[1]
-        epsilon_kj = lj_data[2]
-        
-        sigma_ang = sigma_nm * 10.0
-        epsilon_kcal = epsilon_kj / 4.184
-        
+        sigma_ang = lj[i][1] * 10.0
+        epsilon_kcal = lj[i][2] / 4.184
+        type_idx = int(pairmat['atom_type'][i]) if pairmat is not None else int(lj[i][0])
         if type_idx not in atom_types:
-            atype = pmd.AtomType(name=f"t{type_idx}", number=type_idx, mass=atom.mass)
+            name = str(type_names[i]) if pairmat is not None else f"t{type_idx}"
+            atype = pmd.AtomType(name=name, number=type_idx + 1, mass=atom.mass)
             atype.sigma = sigma_ang
             atype.epsilon = epsilon_kcal
             atom_types[type_idx] = atype
-            
         atom.atom_type = atom_types[type_idx]
         atom.sigma = sigma_ang
         atom.epsilon = epsilon_kcal
+
+    n_lj_pairs = None
+    n_pairs14 = 0
+    if pairmat is not None:
+        n_lj_pairs = 0
+        c6, c12 = pairmat['c6'], pairmat['c12']
+        for ti, tj in pair_overrides(c6, c12):
+            if ti not in atom_types or tj not in atom_types:
+                continue
+            rmin, eps = _rmin_eps(c6[ti, tj], c12[ti, tj])
+            if rmin is None:
+                n_lj_pairs = None        # pure repulsion or attraction: no rmin/epsilon form
+                break
+            atom_types[ti].add_nbfix(atom_types[tj].name, rmin, eps, rmin, eps)
+            atom_types[tj].add_nbfix(atom_types[ti].name, rmin, eps, rmin, eps)
+            n_lj_pairs += 1
+        if n_lj_pairs is None:
+            for at in atom_types.values():
+                at.nbfix.clear()
+
+        # 1-4 pairs with the .tpr's own parameters (CHARMM's 1-4 Lennard-Jones,
+        # Amber's fudgeLJ) and fudgeQQ for their charges. Without them ParmEd derives
+        # the 1-4 terms from the dihedrals, at full strength and with the regular LJ.
+        adjusts = []
+        exc_types = {}
+        for row in reader.get_nonbonded('pairs'):
+            i1, i2, functype = int(row[0]) - 1, int(row[1]) - 1, int(row[2])
+            if i1 not in tpr_to_pmd or i2 not in tpr_to_pmd:
+                continue
+            rmin, eps = _rmin_eps(float(row[3]), float(row[4])) if functype == 1 else (None, None)
+            if rmin is None:
+                adjusts = None
+                break
+            key = (round(rmin, 8), round(eps, 10))
+            et = exc_types.get(key)
+            if et is None:
+                et = pmd.NonbondedExceptionType(rmin, eps, pairmat['fudge_qq'])
+                exc_types[key] = et
+            adjusts.append(pmd.NonbondedException(struct.atoms[tpr_to_pmd[i1]],
+                                                  struct.atoms[tpr_to_pmd[i2]], et))
+        if adjusts:
+            for et in exc_types.values():
+                struct.adjust_types.append(et)
+            struct.adjust_types.claim()
+            struct.adjusts.extend(adjusts)
+            n_pairs14 = len(adjusts)
+    if n_lj_pairs is None:
+        print("[TprLoader] WARNING: the pair-specific Lennard-Jones terms of this .tpr (NBFIX, "
+              "[ nonbond_params ]) could not be read, so every atom pair follows the "
+              "Lorentz-Berthelot rule. If the force field defines such terms (CHARMM36 does), "
+              "binding energies differ from the force field; use the GROMACS .top instead.")
+    # What was read, for the force-field term summary (StructureManager.log_terms).
+    struct.opengbsa_terms = {
+        'lj_pair_terms': n_lj_pairs,
+        'pairs14': n_pairs14,
+        'cmap_not_read': n_cmap,
+        'dihedrals_not_read': n_dihedrals_skipped,
+    }
 
     subset_coords = [coords[i] for i in use_indices]
     coords_ang = np.array(subset_coords) * 10.0
