@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **Chamber topologies (CHARMM `.prmtop`, and GROMACS `.top` input, which OpenGBSA converts to one) lost the 1-4 Lennard-Jones term of 1-4 pairs without charge product** (proline CD, aromatic CG in CHARMM36). ParmEd 4.3.1 replaces the 1-4 exceptions of a chamber topology by its LENNARD_JONES_14 table but skips exceptions whose charge product and epsilon are both zero, taking them for exclusions. OpenGBSA now gives these pairs their table value. The pairs act within one molecule and cancel in binding enthalpies; absolute 1-4 van der Waals energies now equal `sander`'s on the same file (6T1H complex: 718.1391 against 718.1392 kcal/mol; 4.75 kcal/mol less before) and GROMACS' for `.top` input.
+
+### Changed
+- User guide: the per-route table states the comparison of every route with its MD engine (GROMACS 2025.2 for `.top` and `.tpr`, `sander` for Amber and chamber `.prmtop`).
+
 ## [0.0.24] - 2026-12-02
 
 The force-field terms of every input route, checked against the MD engine; a Native Mode core without AmberTools; Python 3.10 to 3.14 and NumPy 2.
