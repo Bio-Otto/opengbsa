@@ -2,7 +2,7 @@ Installation
 ============
 
 OpenGBSA is distributed as two conda packages for Linux (x86-64) and macOS
-(Apple Silicon), and as a Python package that pip installs. Its energy
+(Apple Silicon), and as a Python wheel that pip installs. Its energy
 calculation needs no AmberTools. The tests run on Python 3.10, 3.11, 3.12, 3.13
 and 3.14.
 
@@ -60,15 +60,17 @@ topology of the simulation:
 
     conda create -n opengbsa -c bio-otto -c conda-forge python=3.12 opengbsa-base=\ |release|
 
-**With pip.** The same Native Mode core installs with pip. The extras add the
-optional parts:
+**With pip.** The same Native Mode core installs with pip from the wheel
+attached to each GitHub release (OpenGBSA is not on PyPI). The extras in
+brackets add the optional parts:
 
-.. code-block:: bash
+.. parsed-literal::
 
-    pip install opengbsa                 # Native Mode
-    pip install "opengbsa[tpr]"          # plus GROMACS .tpr input (Linux)
-    pip install "opengbsa[analysis]"     # plus ProLIF, MDAnalysis and Biopython
-    pip install "opengbsa[coordinate]"   # plus OpenFF, openmmforcefields and RDKit
+    pip install "opengbsa[tpr] @ https://github.com/Bio-Otto/opengbsa/releases/download/v\ |release|/opengbsa-\ |release|-py3-none-any.whl"
+
+Without ``[tpr]`` pip installs Native Mode alone; ``[tpr]`` adds GROMACS
+``.tpr`` input (Linux), ``[analysis]`` ProLIF, MDAnalysis and Biopython,
+``[coordinate]`` OpenFF, openmmforcefields and RDKit, and ``[all]`` all three.
 
 pip builds ParmEd from source, which needs a C compiler, and on Python 3.10
 and 3.11 also MDTraj. AM1-BCC charges in Coordinate Mode need AmberTools'
