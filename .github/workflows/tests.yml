@@ -11,17 +11,17 @@ jobs:
   test:
     name: Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10"]
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
         os: [ubuntu-latest, macos-14]     # Linux x86-64 and macOS Apple Silicon
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Micromamba
+      - name: Set up Micromamba (everything the opengbsa conda package installs)
         uses: mamba-org/setup-micromamba@v2
         with:
           environment-name: opengbsa-ci
@@ -29,25 +29,30 @@ jobs:
             -c conda-forge
             python=${{ matrix.python-version }}
             openmm>=8.5.1,<8.6
-            mdtraj>=1.9.0
-            openff-toolkit>=0.14.0
-            openmmforcefields
-            prolif>=2.0.0
-            rdkit
-            mdanalysis
-            numpy>=1.21.0,<2.0.0
-            scipy>=1.7.0
-            pandas>=1.3.0
-            matplotlib>=3.5.0
-            seaborn>=0.11.0
-            pyyaml>=6.0
-            plotly>=5.0.0
-            pathlib2
+            mdtraj>=1.10
             parmed
+            numpy
+            scipy
+            pandas
+            matplotlib-base
+            seaborn-base
+            pyyaml
+            plotly
             pooch
+            openff-toolkit>=0.14
+            openmmforcefields
+            rdkit
+            prolif>=2.0
+            mdanalysis
+            biopython
             setuptools<81
             pytest
           init-shell: bash
+
+      - name: Install TprParser (Linux wheels on PyPI)
+        if: runner.os == 'Linux'
+        shell: bash -el {0}
+        run: pip install --no-deps --only-binary=:all: "tprparser==0.1.66"
 
       - name: Install opengbsa (no deps)
         shell: bash -el {0}
@@ -57,6 +62,7 @@ jobs:
         shell: bash -el {0}
         run: |
           python -c "import mmgbsa; from mmgbsa.mmgbsa_core import GBSACalculator; print('import OK')"
+          python -c "import numpy; print('numpy', numpy.__version__)"
           python -m compileall -q mmgbsa/
 
       - name: CLI sanity check
@@ -67,7 +73,72 @@ jobs:
 
       - name: Run test suite
         shell: bash -el {0}
-        run: python -m pytest test/unit -v
+        run: python -m pytest test/unit -v -rs
+
+  test-core:
+    name: Test Native Mode core only (no AmberTools, OpenFF, RDKit, ProLIF, MDAnalysis)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Micromamba (what the opengbsa-base conda package installs)
+        uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: opengbsa-core
+          create-args: >-
+            -c conda-forge
+            python=3.12
+            openmm>=8.5.1,<8.6
+            mdtraj>=1.10
+            parmed
+            numpy
+            scipy
+            pandas
+            matplotlib-base
+            seaborn-base
+            pyyaml
+            plotly
+            pooch
+            pytest
+          init-shell: bash
+
+      - name: Install TprParser and opengbsa
+        shell: bash -el {0}
+        run: |
+          pip install --no-deps --only-binary=:all: "tprparser==0.1.66"
+          pip install --no-deps -e .
+
+      - name: Run test suite
+        shell: bash -el {0}
+        run: |
+          opengbsa --version
+          python -m pytest test/unit -q -rs
+
+  test-pip:
+    name: Install with pip from a built wheel
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the wheel and install it with the tpr extra
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --wheel --outdir dist
+          python -m pip install "$(ls dist/opengbsa-*.whl)[tpr]" pytest
+          python -m pip check
+
+      - name: Run test suite against the installed package
+        run: |
+          opengbsa --version
+          (cd /tmp && python -c "import mmgbsa; print(mmgbsa.__file__); assert 'site-packages' in mmgbsa.__file__")
+          # importlib mode keeps the checkout off sys.path, so the tests import the installed package
+          pytest test/unit -q -rs --import-mode=importlib -p no:cacheprovider
 
   docs:
     name: Docs build

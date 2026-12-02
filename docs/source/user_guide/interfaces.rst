@@ -53,8 +53,9 @@ The command line
      - Writes ``complete_mmgbsa_config.yaml``: every option the analysis
        reads, set to its default, with a comment on each.
    * - ``--check-deps``
-     - Imports every dependency and reports the missing ones. Exits with
-       status 1 if one is missing.
+     - Imports every dependency and reports the missing ones, with the
+       feature each optional package enables. Exits with status 1 if a
+       required one is missing.
    * - ``--version``
      - Prints the version, licence and repository.
    * - ``--list-test-data``

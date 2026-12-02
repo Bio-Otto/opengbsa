@@ -29,9 +29,8 @@ try:
     from rdkit import Chem
     from rdkit.Chem import AllChem
     RDKIT_AVAILABLE = True
-except ImportError:
+except ImportError:                 # optional (the 'analysis' and 'coordinate' extras)
     RDKIT_AVAILABLE = False
-    print("⚠️  RDKit not available - ligand processing will be limited")
 
 # MDTraj imports
 try:
