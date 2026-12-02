@@ -25,12 +25,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # macos-13 and macos-14 runners are retired; OpenGBSA's conda packages
+          # are built for Apple Silicon only.
           - python-version: "3.10"
             arch: arm64
-            runs-on: macos-14
-          - python-version: "3.10"
-            arch: x86_64
-            runs-on: macos-13
+            runs-on: macos-15
 
     steps:
       - uses: actions/setup-python@v5

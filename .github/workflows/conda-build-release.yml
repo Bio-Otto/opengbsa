@@ -251,11 +251,36 @@ jobs:
             binstar upload -u bio-otto "${UPLOAD_LABEL_ARGS[@]}" "$PACKAGE" --skip-existing
           done
 
+      # Linux and macOS packages have the same file names; prefix the platform so
+      # that the release keeps all of them. The wheel and sdist are what the
+      # documentation's pip command installs.
+      - name: Checkout repository (for the wheel)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.tag.outputs.name }}
+          path: src
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Collect release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release_assets
+          for f in $(find artifacts -name "opengbsa*.conda"); do
+            cp "$f" "release_assets/$(basename "$(dirname "$f")")_$(basename "$f")"
+          done
+          python -m pip install --quiet build
+          python -m build --outdir release_assets src
+          ls -la release_assets
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.name }}
-          files: artifacts/**/*.conda
+          files: release_assets/*
           overwrite_files: true
           fail_on_unmatched_files: false
           generate_release_notes: true
