@@ -52,7 +52,8 @@ jobs:
       - name: Install TprParser (Linux wheels on PyPI)
         if: runner.os == 'Linux'
         shell: bash -el {0}
-        run: pip install --no-deps --only-binary=:all: "tprparser==0.1.66"
+        run: |
+          pip install --no-deps --only-binary=:all: "tprparser==0.1.66"
 
       - name: Install opengbsa (no deps)
         shell: bash -el {0}
