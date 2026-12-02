@@ -46,7 +46,10 @@ OpenGBSA and the most widely used model in MM/GBSA. **GBn** adds a correction
 for the small regions between atoms ("necks") that are too narrow for water,
 and **GBn2** refines it with new parameters fitted for proteins. All five
 models were compared with Amber MMPBSA.py on the same frames
-(:doc:`../testing`).
+(:doc:`../testing`). For GBn2 the binding enthalpies of the 1GCQ
+protein-protein complex differ by -0.048 kcal/mol on average, all in the GB
+term; ``examples/gbn2_one_frame`` reproduces this on one frame from the same
+topology and coordinates, against ``sander``.
 
 Atomic radii
 ------------

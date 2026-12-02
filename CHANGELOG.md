@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `examples/gbn2_one_frame`: GBn2 energies of OpenGBSA and `sander` (`igb=8`) on one frame of the 1GCQ complex, from the same tleap topologies and coordinates, with and without the 25 A Born-radius cutoff. It reproduces the GB difference behind the 1GCQ GBn2 residual of the validation (-0.39 kcal/mol in the GB binding term on this frame).
+
 ## [0.0.24] - 2026-12-02
 
 The force-field terms of every input route, checked against the MD engine; a Native Mode core without AmberTools; Python 3.10 to 3.14 and NumPy 2.
