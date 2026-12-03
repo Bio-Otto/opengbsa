@@ -37,7 +37,7 @@ opengbsa --check-deps
 ```
 
 Packages exist for Linux x86-64 and macOS on Apple Silicon, for Python 3.10 to
-3.14. `opengbsa` installs everything. `opengbsa-base` is the Native Mode core
+3.14, and `opengbsa-base` also for Python 3.15. `opengbsa` installs everything. `opengbsa-base` is the Native Mode core
 without AmberTools, OpenFF, RDKit, ProLIF or MDAnalysis (1.4 GB instead of
 4.3 GB on Linux). The core also installs with pip, from the wheel of the
 release:

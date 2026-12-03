@@ -38,6 +38,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
     "Topic :: Scientific/Engineering :: Chemistry",
     "Topic :: Scientific/Engineering :: Physics",
@@ -45,7 +46,7 @@ classifiers = [
 requires-python = ">=3.10"
 # Native Mode (Amber, GROMACS .top, CHARMM/NAMD and OpenMM inputs) needs only these.
 dependencies = [
-    "openmm>=8.5.1,<8.6",
+    "openmm>=8.5.1,<8.7",
     "mdtraj>=1.10",
     "parmed>=4.2",
     "numpy>=1.21",

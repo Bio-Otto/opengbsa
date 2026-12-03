@@ -26,7 +26,7 @@ outputs:
         - wheel
       run:
         - python
-        - openmm >=8.5.1,<8.6
+        - openmm >=8.5.1,<8.7
         - mdtraj >=1.10
         - parmed >=4.2
         - numpy >=1.21

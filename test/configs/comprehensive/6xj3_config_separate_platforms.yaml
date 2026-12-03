@@ -26,7 +26,7 @@ platform_settings:
   preferred_platform: CUDA
   decomposition_platform: CPU
 forcefield_settings:
-  protein_forcefield: charmm
+  protein_forcefield: amber
 advanced_settings:
   energy_decomposition: true
   entropy_method: normal_mode
