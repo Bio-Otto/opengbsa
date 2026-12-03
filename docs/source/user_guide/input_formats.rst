@@ -176,10 +176,7 @@ CHARMM36 ``.tpr``::
      - none
    * - GROMACS ``.top``
      - ParmEd, written as an Amber or chamber ``.prmtop``
-     - CMAP, Urey-Bradley, NBFIX and CHARMM 1-4 Lennard-Jones are kept. When
-       ParmEd writes the chamber file, the 1-4 Lennard-Jones term of pairs
-       that contain an atom without charge, such as proline CD or the CG of
-       phenylalanine and tyrosine, becomes zero.
+     - none; CMAP, Urey-Bradley, NBFIX and CHARMM 1-4 Lennard-Jones are kept
    * - GROMACS ``.tpr``
      - TprParser and OpenGBSA's reader of the Lennard-Jones pair matrix
      - CMAP is not read. Dihedrals other than periodic (function 1, 4, 9) and
@@ -203,12 +200,20 @@ and in per-residue binding contributions. Only the absolute energies of the
 complex, the receptor and the ligand contain them. The Lennard-Jones pair
 terms act between molecules and do not cancel.
 
-On a CHARMM36 test system the angle, Urey-Bradley, dihedral and improper
-energies of both GROMACS routes equal those of GROMACS 2025.2 within 0.01
-kJ/mol, and so does the CMAP energy of the ``.top`` route. The 1-4 energy of
-the ``.tpr`` route equals that of GROMACS as well
-(``test/unit/test_tpr_terms.py``); that of the ``.top`` route is 10.6 kJ/mol
-lower because of the zeroed pairs.
+Each route was compared term by term with its MD engine on one frame of a
+CHARMM36 protein-ligand complex and of pembrolizumab bound to PD-1. For the
+``.top`` and ``.tpr`` routes the reference was a GROMACS 2025.2 rerun of the dry
+complex in which every atom pair is evaluated; bonds, angles, Urey-Bradley,
+dihedral, improper, CMAP and 1-4 energies agree within 0.01 kJ/mol, apart from
+the terms the table lists for the ``.tpr``. The van der Waals and electrostatic
+interaction between receptor and ligand agree within 0.03 kJ/mol and equal an
+exact double-precision sum of the pairs within 0.0001 kJ/mol; GROMACS computes
+in single precision. For an Amber ``.prmtop`` (a protein-RNA complex) and a
+chamber ``.prmtop`` the reference was Amber's ``sander``, which agrees within
+0.01 kcal/mol except for the electrostatic terms. These differ by the
+Coulomb constant: OpenMM's is 3.5 x 10\ :sup:`-5` larger than Amber's, and for
+chamber topologies ``sander`` uses CHARMM's, which is 2.4 x 10\ :sup:`-5`
+larger than OpenMM's and GROMACS'.
 
 .. _coordinate-mode:
 
