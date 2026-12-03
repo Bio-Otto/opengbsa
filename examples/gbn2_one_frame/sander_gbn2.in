@@ -1,0 +1,5 @@
+GBn2 single point, MMPBSA.py amber_compatible settings
+ &cntrl
+  imin=1, maxcyc=1, ncyc=0, ntb=0, igb=8, gbsa=0,
+  cut=999.0, rgbmax=25.0, extdiel=78.3, saltcon=0.15, ntpr=1,
+ /
