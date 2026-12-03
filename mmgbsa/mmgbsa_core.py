@@ -670,7 +670,57 @@ class StructureManager:
         if (hasattr(structure, 'has_NBFIX') and structure.has_NBFIX()
                 and not isinstance(structure, parmed.amber.AmberParm)):
             StructureManager._rebuild_nbfix_table(system, structure)
+        if isinstance(structure, parmed.amber.ChamberParm):
+            StructureManager._restore_chamber_14_lj(system, structure)
         return system
+
+    @staticmethod
+    def _restore_chamber_14_lj(system, structure):
+        """Give the 1-4 pairs of a chamber topology that have no charge product their
+        CHARMM 1-4 Lennard-Jones term.
+
+        ParmEd 4.3.1 builds the 1-4 exceptions of a chamber topology from the dihedrals
+        with the atoms' epsilon_14, which is 0 for chamber atoms, and then replaces them
+        by the LENNARD_JONES_14 table (AmberParm._modify_nonb_exceptions). It skips every
+        exception whose charge product and epsilon are both 0 as an exclusion, so a 1-4
+        pair with an uncharged atom (proline CD, aromatic CG in CHARMM36) keeps no 1-4
+        Lennard-Jones term: on the 6T1H complex 4.75 kcal/mol of 1-4 van der Waals were
+        missing against sander on the same file. The pairs act within one molecule and
+        cancel in binding enthalpies. Same formula as ParmEd's, with scnb = 1 (CHARMM).
+        """
+        nb = next((f for f in system.getForces() if isinstance(f, openmm.NonbondedForce)), None)
+        if nb is None:
+            return
+        index = {}
+        for k in range(nb.getNumExceptions()):
+            i, j, _, _, _ = nb.getExceptionParameters(k)
+            index[(min(i, j), max(i, j))] = k
+        pd = structure.parm_data
+        acoef, bcoef = pd['LENNARD_JONES_14_ACOEF'], pd['LENNARD_JONES_14_BCOEF']
+        nbidx = pd['NONBONDED_PARM_INDEX']
+        ntypes = structure.pointers['NTYPES']
+        n_fixed = 0
+        for d in structure.dihedrals:
+            if d.ignore_end or d.improper:
+                continue
+            i, j = sorted((d.atom1.idx, d.atom4.idx))
+            k = index.get((i, j))
+            if k is None:
+                continue
+            _, _, qq, _, eps = nb.getExceptionParameters(k)
+            if qq.value_in_unit(unit.elementary_charge ** 2) != 0 or eps.value_in_unit(unit.kilojoule_per_mole) != 0:
+                continue
+            idx = nbidx[ntypes * (structure.atoms[i].nb_idx - 1) + structure.atoms[j].nb_idx - 1] - 1
+            a, b = (acoef[idx], bcoef[idx]) if idx >= 0 else (0.0, 0.0)
+            if a <= 0 or b <= 0:
+                continue
+            rmin = (2.0 * a / b) ** (1.0 / 6.0)                      # Angstrom
+            epsilon = b * b / (4.0 * a) * 4.184                       # kcal/mol -> kJ/mol
+            nb.setExceptionParameters(k, i, j, 0.0, rmin * 2 ** (-1.0 / 6.0) * 0.1, epsilon)
+            n_fixed += 1
+        if n_fixed:
+            log.info(f"Restored the CHARMM 1-4 Lennard-Jones term of {n_fixed} uncharged 1-4 pairs "
+                     f"(chamber topology).")
 
     @staticmethod
     def _rebuild_nbfix_table(system, structure):
