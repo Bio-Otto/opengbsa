@@ -95,14 +95,19 @@ from .interaction_entropy import (IE_SIGMA_LIMIT, METHOD_LABELS, describe,
                                   entropy_estimates, entropy_result,
                                   interaction_energies)
 from openmm import app, openmm, unit
-try:
-    from openff.toolkit.topology import Molecule
-except ImportError:
-    Molecule = None
-try:
-    from openff.toolkit.typing.engines.smirnoff import ForceField
-except ImportError:
-    ForceField = None
+
+
+def _openff_molecule():
+    """OpenFF's Molecule class, or None without openff-toolkit.
+
+    Imported only for a small-molecule ligand: openff-toolkit imports PyTorch,
+    about 3 s at start-up and 0.7 s at exit that other runs never need."""
+    try:
+        from openff.toolkit.topology import Molecule
+    except ImportError:
+        return None
+    return Molecule
+
 import warnings
 warnings.filterwarnings('ignore')
 from .logger import ToolLogger
@@ -148,27 +153,6 @@ SOLVENT_ION_RESNAMES = ("WAT", "HOH", "H2O", "SOL", "TIP3", "TIP", "SPC",
                         "NA", "CL", "K", "MG", "ZN", "CA",
                         "Na+", "Cl-", "K+", "Mg2+", "Ca2+", "Zn2+",
                         "SOD", "CLA", "POT", "CAL", "ZN2")
-try:
-    from openmmforcefields.generators import SystemGenerator
-except ImportError:
-    SystemGenerator = None
-
-if SystemGenerator is not None:
-    class _ProteinOnlySystemGenerator(SystemGenerator):
-        """SystemGenerator without a small-molecule template generator.
-
-        SystemGenerator loads its default OpenFF force field (~0.5 s) unless
-        small_molecule_forcefield=None, but with None its __init__ calls
-        add_molecules(None), which raises (openmmforcefields 0.14). Protein-only
-        systems never add molecules, so that call is skipped; everything else,
-        including create_system, is SystemGenerator's own."""
-
-        def add_molecules(self, molecules):
-            if molecules is None:
-                return
-            super().add_molecules(molecules)
-else:
-    _ProteinOnlySystemGenerator = None
 
 
 class StructureManager:
@@ -2001,8 +1985,7 @@ class GBSACalculator(GBSAForceManager):
                 # Check if file exists first
                 if not Path(ligand_mol).exists():
                     validation_errors.append(f"Ligand molecule file not found: {ligand_mol}")
-                elif Molecule is None:
-                    # OpenFF toolkit not available - just verify file is readable
+                elif (Molecule := _openff_molecule()) is None:
                     pass  # OpenFF toolkit not available, skip detailed validation
                 else:
                     # Use OpenFF for validation
@@ -2495,6 +2478,7 @@ class GBSACalculator(GBSAForceManager):
         Returns: system, topology (OpenMM), Molecule (OpenFF)
         """
         from openff.toolkit.topology import Molecule
+        from openmmforcefields.generators import SystemGenerator
         
         # GAFF Support imports
         try:
@@ -2893,12 +2877,12 @@ class GBSACalculator(GBSAForceManager):
         pdb_pos = None
         try:
             pdb = app.PDBFile(ligand_pdb)
-            if pdb.topology.getNumAtoms() == ligand_topology.getNumAtoms():
+            if pdb.topology.getNumAtoms() == ligand_topology.n_atoms:
                 use_pdb = True
                 pdb_pos = pdb.getPositions()
                 print("  Using ligand positions from PDB (atom counts match)")
             else:
-                print(f"  Warning: Ligand PDB atom count ({pdb.topology.getNumAtoms()}) != Topology count ({ligand_topology.getNumAtoms()})")
+                print(f"  Warning: Ligand PDB atom count ({pdb.topology.getNumAtoms()}) != Topology count ({ligand_topology.n_atoms})")
                 print("  Falling back to SDF/Molecule conformers...")
         except Exception as e:
             print(f"  Warning: Could not load ligand PDB positions: {e}")
@@ -2931,7 +2915,7 @@ class GBSACalculator(GBSAForceManager):
                         coords = np.array(conf) # Raw array?
                     return ligand_topology, unit.Quantity(coords / 10.0, unit.nanometer)
                     
-        raise ValueError(f"No valid ligand positions found! PDB atom count ({pdb.topology.getNumAtoms() if 'pdb' in locals() else '?'}) mismatches SDF ({ligand_topology.getNumAtoms()}), and SDF has no conformers.")
+        raise ValueError(f"No valid ligand positions found! PDB atom count ({pdb.topology.getNumAtoms() if 'pdb' in locals() else '?'}) mismatches SDF ({ligand_topology.n_atoms}), and SDF has no conformers.")
     
     def build_complex_system(self, protein_pdb, ligand_mol=None, ligand_pdb=None, add_gbsa=True):
         """Build the full complex system with fixed enhanced GBSA forces
@@ -2975,17 +2959,18 @@ class GBSACalculator(GBSAForceManager):
         
         # Protein-Ligand Mode (Standard)
         if ligand_mol is not None:
+            if str(self.protein_forcefield).lower().startswith('charmm'):
+                raise ValueError(
+                    "protein_forcefield: charmm cannot be combined with a ligand file (ligand_mol): "
+                    "OpenMM cannot build one System from CHARMM36 and an OpenFF ligand, whose 1-4 "
+                    "scaling differs. Use protein_forcefield: amber or amber14, or give a CHARMM "
+                    "topology (.psf) with the ligand's CGenFF parameters (Native Mode).")
             log.info("Running in Protein-Ligand Mode (OpenFF + Amber)")
+            Molecule = _openff_molecule()
             if Molecule is None:
-                # Retry lazy import in case module-level optional import failed transiently.
-                try:
-                    from openff.toolkit.topology import Molecule as _OpenFFMolecule
-                except Exception as e:
-                    raise ImportError(
-                        "OpenFF toolkit is required for ligand_mol-based parameterization. "
-                        "Install 'openff-toolkit' in this environment."
-                    ) from e
-                globals()['Molecule'] = _OpenFFMolecule
+                raise ImportError(
+                    "OpenFF toolkit is required for ligand_mol-based parameterization. "
+                    "Install 'openff-toolkit' in this environment.")
             
             # Auto-convert Mol2 to SDF if needed
             
@@ -3070,107 +3055,66 @@ class GBSACalculator(GBSAForceManager):
         else:
             sys_ffs = ['amber/ff14SB.xml', 'amber/tip3p_standard.xml']
 
-        if SystemGenerator is None:
-            log.warning("openmmforcefields SystemGenerator is unavailable; falling back to OpenMM ForceField.")
-            if ligand_mol is not None:
-                raise RuntimeError("SystemGenerator is required for ligand_mol-based parameterization but is not available.")
-            ff = None
-            ff_candidates = [sys_ffs]
-            for ff_files in ff_candidates:
-                try:
-                    ff = app.ForceField(*ff_files)
-                    break
-                except Exception:
-                    continue
-            if ff is None:
-                raise RuntimeError("No compatible OpenMM protein/water forcefield XML set was found.")
-            try:
-                log.info("Checking for missing atoms and adding hydrogens...")
-                modeller.addHydrogens(forcefield=ff)
-            except Exception as e:
-                log.warning(f"Modeller.addHydrogens failed: {e}. Proceeding with existing topology.")
-            try:
-                system = ff.createSystem(modeller.topology, **general_kwargs, **nonperiodic_kwargs)
-            except Exception:
-                fallback_kwargs = {k: v for k, v in nonperiodic_kwargs.items() if not k.startswith('implicitSolvent')}
-                system = ff.createSystem(modeller.topology, **general_kwargs, **fallback_kwargs)
-            if add_gbsa:
-                names = (type_names_from_forcefield(ff, modeller.topology)
-                         if self.lcpo_typing == 'amber' else None)
-                system = self.refine_gbsa_forces(system, modeller.topology, names)
-            modeller.topology.setPeriodicBoxVectors(None)
-            log.success(f"System created ({system.getNumParticles()} particles)")
-            return system, modeller.topology, modeller.positions
-        elif ligand_mol is None:
-            # Protein-only/PPI mode: avoid initializing small-molecule toolkits.
-            system_generator = _ProteinOnlySystemGenerator(
-                forcefields=sys_ffs,
-                small_molecule_forcefield=None,
-                forcefield_kwargs=general_kwargs,
-                nonperiodic_forcefield_kwargs=nonperiodic_kwargs
-            )
+        if ligand_mol is None:
+            # Protein-only/PPI: OpenMM's own ForceField. openmmforcefields, and through
+            # it OpenFF and PyTorch (about 3 s to import), is needed only for a ligand.
+            forcefield = app.ForceField(*sys_ffs)
+
+            def create_system(kwargs):
+                return forcefield, forcefield.createSystem(modeller.topology, **general_kwargs, **kwargs)
         else:
-            system_generator = SystemGenerator(
-                forcefields=sys_ffs,
-                small_molecule_forcefield='openff-2.0.0',
-                molecules=molecules_list,
-                forcefield_kwargs=general_kwargs,
-                nonperiodic_forcefield_kwargs=nonperiodic_kwargs
-            )
-        
+            try:
+                from openmmforcefields.generators import SystemGenerator
+            except ImportError as e:
+                raise RuntimeError("SystemGenerator is required for ligand_mol-based parameterization "
+                                   "but is not available.") from e
+
+            def generator(kwargs):
+                return SystemGenerator(forcefields=sys_ffs, small_molecule_forcefield='openff-2.0.0',
+                                       molecules=molecules_list, forcefield_kwargs=general_kwargs,
+                                       nonperiodic_forcefield_kwargs=kwargs)
+            system_generator = generator(nonperiodic_kwargs)
+            forcefield = system_generator.forcefield
+
+            def create_system(kwargs):
+                # SystemGenerator takes its keywords only when it is constructed
+                gen = system_generator if kwargs is nonperiodic_kwargs else generator(kwargs)
+                return gen.forcefield, gen.create_system(modeller.topology)
+
         # Ensure non-periodic
         modeller.topology.setPeriodicBoxVectors(None)
-        
+
         # Add missing hydrogens (e.g., terminal H3 or missing backbone H)
         # Required for strict template matching in Coordinate mode
         try:
             log.info("Checking for missing atoms and adding hydrogens...")
-            modeller.addHydrogens(forcefield=system_generator.forcefield)
+            modeller.addHydrogens(forcefield=forcefield)
         except Exception as e:
             if "KCX" in str(e) and "amber" in str(self.protein_forcefield).lower():
                 log.error("KCX RESIDUE DETECTED! OpenMM's Amber forcefields do not support Carboxylated Lysine (KCX).")
                 log.error("Please change `protein_forcefield: charmm_gromacs` in your configuration file to use the included custom KCX parameters.")
             log.warning(f"Modeller.addHydrogens failed: {e}. Proceeding with existing topology.")
-            
+
         # Create System (This now generates the correct GB force automatically)
         try:
-            system = system_generator.create_system(modeller.topology)
+            used_forcefield, system = create_system(nonperiodic_kwargs)
         except ValueError as e:
             if "KCX" in str(e) and "amber" in str(self.protein_forcefield).lower():
                 raise ValueError("KCX RESIDUE DETECTED! OpenMM's Amber forcefields do not support Carboxylated Lysine (KCX). Please change `protein_forcefield: charmm_gromacs` in your config file.") from e
             if 'implicitSolvent' in str(e):
-                log.warning(f"SystemGenerator rejected implicitSolvent: {e}")
+                log.warning(f"The force field rejected implicitSolvent: {e}")
                 log.warning("Attempting to build system without implicitSolvent keyword...")
                 self.physics_assumptions.append("System Builder: Native OpenMM integration rejected Implicit Solvent keywords. Falling back to strictly isolated vacuum parameters and injecting implicit mapping externally.")
-                # Unfortunately, SystemGenerator doesn't allow easy modification of kwargs after initialization.
-                # We have to create a new one without implicitSolvent.
                 fallback_kwargs = {k: v for k, v in nonperiodic_kwargs.items() if not k.startswith('implicitSolvent')}
-                if ligand_mol is None:
-                    fallback_generator = _ProteinOnlySystemGenerator(
-                        forcefields=sys_ffs,
-                        small_molecule_forcefield=None,
-                        forcefield_kwargs=general_kwargs,
-                        nonperiodic_forcefield_kwargs=fallback_kwargs
-                    )
-                else:
-                    fallback_generator = SystemGenerator(
-                        forcefields=sys_ffs,
-                        small_molecule_forcefield='openff-2.0.0',
-                        molecules=molecules_list,
-                        forcefield_kwargs=general_kwargs,
-                        nonperiodic_forcefield_kwargs=fallback_kwargs
-                    )
-                system = fallback_generator.create_system(modeller.topology)
+                used_forcefield, system = create_system(fallback_kwargs)
             else:
                 raise e
-        
+
         if add_gbsa:
             # Refine the generated forces (Separate SA, etc.); Amber LCPO typing reads the
-            # atom-type classes the generator's force field assigned (what tleap writes)
-            names = None
-            if self.lcpo_typing == 'amber':
-                gen = locals().get('fallback_generator') or system_generator
-                names = type_names_from_forcefield(getattr(gen, 'forcefield', None), modeller.topology)
+            # atom-type classes the force field assigned (what tleap writes)
+            names = (type_names_from_forcefield(used_forcefield, modeller.topology)
+                     if self.lcpo_typing == 'amber' else None)
             system = self.refine_gbsa_forces(system, modeller.topology, names)
         
         # Ensure non-periodic

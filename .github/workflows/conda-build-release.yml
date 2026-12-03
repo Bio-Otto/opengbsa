@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ['3.10', '3.11', '3.12', '3.13', '3.14']
+        python-version: ['3.10', '3.11', '3.12', '3.13', '3.14', '3.15']
         os: [ubuntu-latest, macos-15]
         include:
           - os: ubuntu-latest
@@ -71,7 +71,8 @@ jobs:
           conda run -n buildenv python --version
 
       - name: Fetch the TprParser wheel (Linux; conda-build gives pip no index)
-        if: runner.os == 'Linux'
+        # TprParser has no Python 3.15 wheel
+        if: runner.os == 'Linux' && matrix.python-version != '3.15'
         shell: bash -el {0}
         run: |
           python -m pip download --no-deps --only-binary=:all: \
@@ -120,6 +121,11 @@ jobs:
               --no-test \
               --python "${{ matrix.python-version }}" \
               --exclusive-config-files "$(pwd)/variant_config.yaml"
+          # Python 3.15: opengbsa-base only; conda-forge has no 3.15 builds of
+          # OpenFF, MDAnalysis and ProLIF, so the full package could not be installed
+          if [[ "${{ matrix.python-version }}" == "3.15" ]]; then
+            find build_output -name 'opengbsa-[0-9]*.conda' -print -delete
+          fi
           find build_output -type f
 
       - name: Upload build artifact
@@ -154,13 +160,16 @@ jobs:
           cat pip_check.txt
           if grep -qiE "opengbsa|tprparser" pip_check.txt; then exit 1; fi
 
-          # Everything
-          conda create -y -n smoke \
-            -c "$(pwd)/build_output" \
-            -c conda-forge \
-            "opengbsa" "python=${{ matrix.python-version }}"
-          conda run -n smoke python -c "import openff.toolkit, openmmforcefields, prolif; from mmgbsa._version import __version__; print('opengbsa', __version__)"
-          conda run -n smoke opengbsa --version
+          # Everything (not on Python 3.15: OpenFF, MDAnalysis and ProLIF have no 3.15 builds).
+          # An if-block, not `exit 0`: in the login shell exit runs ~/.bash_logout, which returns 1 on Ubuntu runners.
+          if [[ "${{ matrix.python-version }}" != "3.15" ]]; then
+            conda create -y -n smoke \
+              -c "$(pwd)/build_output" \
+              -c conda-forge \
+              "opengbsa" "python=${{ matrix.python-version }}"
+            conda run -n smoke python -c "import openff.toolkit, openmmforcefields, prolif; from mmgbsa._version import __version__; print('opengbsa', __version__)"
+            conda run -n smoke opengbsa --version
+          fi
 
   release:
     name: Publish release and package

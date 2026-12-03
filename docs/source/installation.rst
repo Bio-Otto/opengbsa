@@ -4,7 +4,7 @@ Installation
 OpenGBSA is distributed as two conda packages for Linux (x86-64) and macOS
 (Apple Silicon), and as a Python wheel that pip installs. Its energy
 calculation needs no AmberTools. The tests run on Python 3.10, 3.11, 3.12, 3.13
-and 3.14.
+and 3.14, and for the Native Mode core also on Python 3.15.
 
 1. Requirements
 ---------------
@@ -28,7 +28,8 @@ channels. The command below installs the version this documentation describes:
     conda activate opengbsa
 
 Leave out ``=``\ |release| to install the latest release. Any Python from 3.10
-to 3.14 works.
+to 3.14 works. On Python 3.15 only ``opengbsa-base`` exists so far: conda-forge
+has no Python 3.15 builds of OpenFF, MDAnalysis and ProLIF yet.
 
 There are two packages:
 
@@ -123,9 +124,9 @@ right. Pin the runtime to that version, for example 12.9:
 ----------------------
 
 * **GROMACS .tpr input** uses `TprParser <https://pypi.org/project/TprParser/>`_
-  (GPL-3.0). Both conda packages include it on Linux for every Python version
+  (GPL-3.0). Both conda packages include it on Linux for Python 3.10 to 3.14
   and on macOS for Python 3.10, the only version for which a macOS build of
-  TprParser exists. With pip, ``opengbsa[tpr]`` installs it on Linux. A
+  TprParser exists. TprParser has no Python 3.15 build yet. With pip, ``opengbsa[tpr]`` installs it on Linux. A
   GROMACS ``.top`` works without it.
 * **PyMOL** opens the hot-spot script that the per-residue decomposition
   writes: ``conda install -c conda-forge pymol-open-source``.
@@ -144,7 +145,7 @@ package:
     git clone https://github.com/Bio-Otto/opengbsa.git
     cd opengbsa
     git checkout v\ |release|
-    conda create -n opengbsa-dev -c conda-forge python=3.12 "openmm>=8.5.1,<8.6" \\
+    conda create -n opengbsa-dev -c conda-forge python=3.12 "openmm>=8.5.1,<8.7" \\
         "mdtraj>=1.10" parmed numpy scipy pandas matplotlib-base seaborn-base \\
         pyyaml plotly pooch openff-toolkit openmmforcefields rdkit prolif \\
         mdanalysis biopython "setuptools<81" pytest

@@ -10,12 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **Chamber topologies (CHARMM `.prmtop`, and GROMACS `.top` input, which OpenGBSA converts to one) lost the 1-4 Lennard-Jones term of 1-4 pairs without charge product** (proline CD, aromatic CG in CHARMM36). ParmEd 4.3.1 replaces the 1-4 exceptions of a chamber topology by its LENNARD_JONES_14 table but skips exceptions whose charge product and epsilon are both zero, taking them for exclusions. OpenGBSA now gives these pairs their table value. The pairs act within one molecule and cancel in binding enthalpies; absolute 1-4 van der Waals energies now equal `sander`'s on the same file (6T1H complex: 718.1391 against 718.1392 kcal/mol; 4.75 kcal/mol less before) and GROMACS' for `.top` input.
 - `test_nmode_system_drops_non_polar_term_and_needs_all_bonds` keeps the copied System alive while it reads its forces; it failed now and then on macOS.
+- **Coordinate Mode with `protein_forcefield: charmm` (or `charmm_gromacs`) and a ligand file now stops at once with an explanation.** OpenMM cannot build one System from CHARMM36 and an OpenFF ligand, whose 1-4 scaling differs; the run failed later with "No parameters defined for atom type". The two bundled 6XJ3 configurations with this combination use `amber`. Test: `test/unit/test_charmm_ligand_file.py`.
+- A Coordinate Mode ligand took its building positions from the SDF file and warned that the ligand PDB could not be read (`'Topology' object has no attribute 'getNumAtoms'`): OpenFF topologies count atoms with `n_atoms`. The positions only place the atoms while the System is built; energies are unchanged (6XJ3, 3 frames, identical).
 
 ### Added
 - `examples/gbn2_one_frame`: GBn2 energies of OpenGBSA and `sander` (`igb=8`) on one frame of the 1GCQ complex, from the same tleap topologies and coordinates, with and without the 25 A Born-radius cutoff. It reproduces the GB difference behind the 1GCQ GBn2 residual of the validation (-0.39 kcal/mol in the GB binding term on this frame).
 
 ### Changed
 - User guide: the per-route table states the comparison of every route with its MD engine (GROMACS 2025.2 for `.top` and `.tpr`, `sander` for Amber and chamber `.prmtop`).
+- **Start-up is about 4 s shorter for runs without a small-molecule ligand.** OpenFF and openmmforcefields' `SystemGenerator` are imported only when a ligand file (`ligand_mol`) needs them; openff-toolkit 0.19 imports PyTorch (2.5 s at start-up, 0.7 s at exit). Coordinate Mode builds protein-only and protein-protein systems with OpenMM's `ForceField`, which `SystemGenerator` called for them, with the same System. 1GCQ on CUDA, 100 frames: whole run 6.6 s against 10.9 s, identical energies. Test: `test/unit/test_lazy_openff_import.py`.
+- OpenMM 8.6 is accepted (`openmm >=8.5.1,<8.7`).
+- **Python 3.15** for the Native Mode core: tested on Linux and macOS, and an `opengbsa-base` conda package. conda-forge has no Python 3.15 builds of OpenFF, MDAnalysis and ProLIF yet, so the full `opengbsa` package stays at Python 3.10 to 3.14; TprParser (`.tpr` input) has no Python 3.15 wheel.
 
 ## [0.0.24] - 2026-12-02
 

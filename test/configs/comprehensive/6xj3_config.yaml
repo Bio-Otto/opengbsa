@@ -26,4 +26,4 @@ platform_settings:
   preferred_platform: OpenCL
   decomposition_platform: CPU
 forcefield_settings:
-  protein_forcefield: charmm
+  protein_forcefield: amber
