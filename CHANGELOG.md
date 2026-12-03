@@ -10,9 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **Chamber topologies (CHARMM `.prmtop`, and GROMACS `.top` input, which OpenGBSA converts to one) lost the 1-4 Lennard-Jones term of 1-4 pairs without charge product** (proline CD, aromatic CG in CHARMM36). ParmEd 4.3.1 replaces the 1-4 exceptions of a chamber topology by its LENNARD_JONES_14 table but skips exceptions whose charge product and epsilon are both zero, taking them for exclusions. OpenGBSA now gives these pairs their table value. The pairs act within one molecule and cancel in binding enthalpies; absolute 1-4 van der Waals energies now equal `sander`'s on the same file (6T1H complex: 718.1391 against 718.1392 kcal/mol; 4.75 kcal/mol less before) and GROMACS' for `.top` input.
 
+- `test_nmode_system_drops_non_polar_term_and_needs_all_bonds` keeps the copied System alive while it reads its forces; it failed now and then on macOS.
 ### Added
 - `examples/gbn2_one_frame`: GBn2 energies of OpenGBSA and `sander` (`igb=8`) on one frame of the 1GCQ complex, from the same tleap topologies and coordinates, with and without the 25 A Born-radius cutoff. It reproduces the GB difference behind the 1GCQ GBn2 residual of the validation (-0.39 kcal/mol in the GB binding term on this frame).
-- `test_nmode_system_drops_non_polar_term_and_needs_all_bonds` keeps the copied System alive while it reads its forces; it failed now and then on macOS.
 
 ### Changed
 - User guide: the per-route table states the comparison of every route with its MD engine (GROMACS 2025.2 for `.top` and `.tpr`, `sander` for Amber and chamber `.prmtop`).
