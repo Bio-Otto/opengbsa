@@ -1,4 +1,4 @@
-{% set version = "0.0.24" %}
+{% set version = "0.0.25" %}
 
 package:
   name: opengbsa-split
