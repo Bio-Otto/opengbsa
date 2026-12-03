@@ -10,8 +10,8 @@ authors:
 repository-code: "https://github.com/bio-otto/opengbsa"
 url: "https://opengbsa.readthedocs.io/"
 license: MIT
-version: 0.0.24
-date-released: "2026-12-02"
+version: 0.0.25
+date-released: "2026-12-03"
 keywords:
   - molecular dynamics
   - MM/GBSA

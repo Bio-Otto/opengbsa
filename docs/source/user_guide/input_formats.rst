@@ -367,7 +367,10 @@ available, partial charges. It is parameterised with OpenFF. Charges in the
 file are kept. Without them, charges are computed with ``charge_method``
 (``analysis_settings``; ``am1bcc`` by default, or ``mmff94`` or ``gasteiger``).
 AM1-BCC needs AmberTools' ``sqm``; if it fails, the run stops and asks for
-charges in the file or another method. The ligand is found by its residue
+charges in the file or another method. Its time grows steeply with the size of
+the ligand: for the 138-atom ligand of the bundled 6XJ3 case it had not finished
+after an hour on 14 cores, while ``gasteiger`` takes under a second. For a large
+ligand, give the charges in the file. The ligand is found by its residue
 name (rule 4 above), so ``ligand_mol`` cannot be combined with
 ``ligand_selection``: a selected ligand is built with the protein force field.
 A configuration with both stops with an error.
