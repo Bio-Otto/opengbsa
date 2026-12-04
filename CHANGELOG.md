@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **PandaMap's ligand sketch is a 2D structure diagram.** It was a projection of the 3D coordinates, in which the atoms of a non-planar ligand lay on top of one another. With RDKit installed, the bonded heavy atoms and polar hydrogens are now laid out by RDKit's 2D depiction (bonds drawn single, carbons as unlabelled vertices, other elements as labels); without RDKit the projection is kept. Interaction markers are placed off the ligand, an interaction of a hidden hydrogen on carbon points to that carbon, and hydrogens are no longer bonded to one another in the sketch.
+
 ## [0.0.25] - 2026-12-03
 
 ### Fixed
