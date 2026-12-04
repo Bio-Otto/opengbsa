@@ -161,6 +161,43 @@ class SimpleLigandStructure:
                 'coord': atom.get_coord()  # 3D coordinates from PDB
             }
     
+    def depict_2d(self, atom_ids, bonds):
+        """2D depiction of the given atoms and bonds with RDKit, or None without RDKit.
+
+        A projection of the 3D coordinates puts the atoms of a non-planar ligand on top
+        of one another; RDKit lays the bond graph out as a structure diagram instead.
+        shortcut: all bonds are drawn single (a PDB file has no bond orders), add
+        RDKit's bond-order perception if a user asks for double bonds.
+        """
+        try:
+            from rdkit import Chem
+            from rdkit.Chem import rdDepictor
+        except ImportError:
+            return None
+        try:
+            index = {aid: i for i, aid in enumerate(atom_ids)}
+            table = Chem.GetPeriodicTable()
+            mol = Chem.RWMol()
+            for aid in atom_ids:
+                try:
+                    z = table.GetAtomicNumber(self.atom_coords[aid]['element'].capitalize())
+                except Exception:
+                    z = 0
+                mol.AddAtom(Chem.Atom(z))
+            for a, b in bonds:
+                if a in index and b in index:
+                    mol.AddBond(index[a], index[b], Chem.BondType.SINGLE)
+            mol = mol.GetMol()
+            mol.UpdatePropertyCache(strict=False)
+            Chem.GetSymmSSSR(mol)
+            rdDepictor.Compute2DCoords(mol)
+            conf = mol.GetConformer()
+            return {aid: np.array([conf.GetAtomPosition(i).x, conf.GetAtomPosition(i).y])
+                    for aid, i in index.items()}
+        except Exception as e:
+            print(f"Warning: RDKit could not lay out the ligand ({e}); using a projection.")
+            return None
+
     def generate_2d_coords(self):
         """
         Generate simplified 2D coordinates for the ligand atoms based on their 3D coordinates.
@@ -264,12 +301,17 @@ class SimpleLigandStructure:
                 
                 coord1 = self.atom_coords[atom1_id]['coord']
                 coord2 = self.atom_coords[atom2_id]['coord']
-                
+
                 # Calculate Euclidean distance
                 distance = np.linalg.norm(coord1 - coord2)
-                
+
+                # Hydrogens bond only to a near heavy atom: the two hydrogens of a
+                # CH2 or NH2 group are 1.6-1.8 A apart and not bonded.
+                n_h = [self.atom_coords[a]['element'].upper() for a in (atom1_id, atom2_id)].count('H')
+                limit = distance_threshold if n_h == 0 else (1.3 if n_h == 1 else 0.0)
+
                 # If distance is below threshold, consider them bonded
-                if distance < distance_threshold:
+                if distance < limit:
                     bonds.append((atom1_id, atom2_id))
         
         return bonds
@@ -289,17 +331,6 @@ class SimpleLigandStructure:
         show_3d_cues : bool
             Whether to show 3D depth cues (enhanced 3D effect)
         """
-        # Generate 2D coordinates
-        coords_2d = self.generate_2d_coords()
-        
-        if not coords_2d:
-            # If we couldn't generate coordinates, draw a simple placeholder
-            print("Warning: Could not generate ligand coordinates. Drawing placeholder.")
-            circle = Circle(center, radius/2, fill=False, edgecolor='black', linestyle='-')
-            ax.add_patch(circle)
-            ax.text(center[0], center[1], "Ligand", ha='center', va='center')
-            return {}
-            
         # Find bonds. Hydrogens on carbon are left out of the drawing (they stay in
         # the interaction detection); hydrogens on N, O and S are drawn and labelled.
         bonds = self.find_bonds()
@@ -308,12 +339,29 @@ class SimpleLigandStructure:
             partners.setdefault(a, []).append(b)
             partners.setdefault(b, []).append(a)
         hidden = {aid for aid, info in self.atom_coords.items()
-                  if info['element'] == 'H'
-                  and not any(self.atom_coords[p]['element'] in ('N', 'O', 'S') for p in partners.get(aid, []))}
-        if hidden:
-            coords_2d = {aid: xy for aid, xy in coords_2d.items() if aid not in hidden}
-            bonds = [(a, b) for a, b in bonds if a not in hidden and b not in hidden]
-        
+                  if info['element'].upper() == 'H'
+                  and not any(self.atom_coords[p]['element'].upper() in ('N', 'O', 'S') for p in partners.get(aid, []))}
+        bonds = [(a, b) for a, b in bonds if a not in hidden and b not in hidden]
+
+        # A structure diagram when RDKit is available
+        drawn = [aid for aid in self.atom_coords if aid not in hidden]
+        flat = self.depict_2d(drawn, bonds) if drawn else None
+        if flat:
+            return self._point_hidden_to_partners(
+                self._draw_flat(ax, flat, bonds, center, radius), hidden, partners)
+
+        # Otherwise a projection of the 3D coordinates, in which atoms can overlap
+        coords_2d = self.generate_2d_coords()
+
+        if not coords_2d:
+            # If we couldn't generate coordinates, draw a simple placeholder
+            print("Warning: Could not generate ligand coordinates. Drawing placeholder.")
+            circle = Circle(center, radius/2, fill=False, edgecolor='black', linestyle='-')
+            ax.add_patch(circle)
+            ax.text(center[0], center[1], "Ligand", ha='center', va='center')
+            return {}
+        coords_2d = {aid: xy for aid, xy in coords_2d.items() if aid not in hidden}
+
         # Scale coordinates to fit within the specified radius
         all_coords = np.array(list(coords_2d.values()))
         max_extent = np.max(np.abs(all_coords))
@@ -518,9 +566,47 @@ class SimpleLigandStructure:
                     text.set_path_effects([
                         path_effects.withStroke(linewidth=2, foreground='black', alpha=0.7)
                     ])
-        
+
+        return self._point_hidden_to_partners(atom_positions, hidden, partners)
+
+    # element label colours of the structure diagram, dark enough to read on white
+    LABEL_COLORS = {'N': '#1f3fbf', 'O': '#d00000', 'S': '#a07800', 'P': '#d06000',
+                    'F': '#1e7b1e', 'Cl': '#1e7b1e', 'Br': '#8b2500', 'I': '#7a1fa2', 'H': '#404040'}
+
+    def _draw_flat(self, ax, coords, bonds, center, radius):
+        """Structure diagram: bonds as lines, carbons as unlabelled vertices, other
+        atoms as element labels. Returns the plot position of every drawn atom."""
+        ids = list(coords)
+        xy = np.array([coords[a] for a in ids], dtype=float)
+        xy -= (xy.max(axis=0) + xy.min(axis=0)) / 2
+        extent = float(np.max(np.abs(xy))) or 1.0
+        scale = radius / (extent * 1.1)
+        pos = {a: xy[i] * scale + np.asarray(center, dtype=float) for i, a in enumerate(ids)}
+        lengths = [np.linalg.norm(pos[a] - pos[b]) for a, b in bonds]
+        bond = float(np.median(lengths)) if lengths else radius / 4
+        for a, b in bonds:
+            ax.add_line(Line2D([pos[a][0], pos[b][0]], [pos[a][1], pos[b][1]],
+                               color='black', linewidth=1.6, solid_capstyle='round', zorder=3))
+        for a in ids:
+            element = self.atom_coords[a]['element'].capitalize()
+            if element == 'C':
+                continue
+            ax.add_patch(Circle(pos[a], bond * (0.25 if element == 'H' else 0.36),
+                                facecolor='white', edgecolor='none', zorder=4))
+            ax.text(pos[a][0], pos[a][1], element, ha='center', va='center',
+                    fontsize=7 if element == 'H' else 9, fontweight='bold',
+                    color=self.LABEL_COLORS.get(element, 'black'), zorder=5)
+        return pos
+
+    @staticmethod
+    def _point_hidden_to_partners(atom_positions, hidden, partners):
+        """An interaction of a hidden hydrogen is drawn to the atom it is bonded to."""
+        for h in hidden:
+            heavy = next((p for p in partners.get(h, []) if p in atom_positions), None)
+            if heavy is not None:
+                atom_positions[h] = atom_positions[heavy]
         return atom_positions
-    
+
     def adjust_2d_coordinates_for_better_3d(self, coords_2d, atom_ids, rotation_angle=30):
         """
         Apply a slight rotation and perspective to the 2D coordinates
@@ -2057,7 +2143,10 @@ class HybridProtLigMapper:
                 text_len = len(style['marker_text'])
                 min_req_dist = 25 + text_len * 2
                 score = min(min_dist / min_req_dist, 2.0) + (1.0 - abs(t - 0.5))
-                
+                # keep markers off the ligand drawing
+                if math.hypot(pos[0] - ligand_pos[0], pos[1] - ligand_pos[1]) < ligand_radius + 12:
+                    score -= 10
+
                 if score > best_score:
                     best_score = score
                     best_position = pos
