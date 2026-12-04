@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "opengbsa"
-version = "0.0.25"
+version = "0.0.26"
 description = "OpenGBSA: MM/GBSA binding free energies from MD trajectories, computed with OpenMM"
 readme = "README.md"
 license = {text = "MIT"}
