@@ -1,14 +1,14 @@
 # OpenGBSA
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
-![Python 3.10](https://img.shields.io/badge/python-3.10-blue.svg)
-![OpenMM 8.5](https://img.shields.io/badge/OpenMM-8.5-green.svg)
+![Python 3.10 to 3.14](https://img.shields.io/badge/python-3.10--3.14-blue.svg)
+![OpenMM 8.5.1 to 8.6](https://img.shields.io/badge/OpenMM-8.5.1--8.6-green.svg)
 [![Documentation](https://img.shields.io/badge/docs-readthedocs-blue.svg)](https://opengbsa.readthedocs.io/)
 
 OpenGBSA computes MM/GBSA binding enthalpies from molecular dynamics
 trajectories. All energies are computed with OpenMM, on CPUs or on GPUs
 through CUDA or OpenCL. It reads Amber, GROMACS, CHARMM/NAMD and OpenMM input
-as well as plain PDB files, and it needs no AmberTools installation.
+as well as plain PDB files, and its energy calculation needs no AmberTools.
 
 **Documentation:** <https://opengbsa.readthedocs.io/>
 

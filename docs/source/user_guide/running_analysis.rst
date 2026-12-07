@@ -147,19 +147,23 @@ debug level.
 Run time
 --------
 
-On a GPU a frame of a complex of 1,895 to 5,434 atoms takes 6 to 15 ms. The
+On a GPU a frame of a complex of 1,895 to 5,434 atoms takes 6 to 14 ms. The
 per-residue decomposition is slower, because every receptor residue is
-evaluated separately. The figure shows the calculation time for 100 frames of
-two complexes from the OpenGBSA paper on an Intel Core i9-9900K (8 cores) and
-an NVIDIA RTX 2080 SUPER, with Amber MMPBSA.py for comparison.
+evaluated separately. The figure shows the time for 100 frames of the four
+benchmark systems of the OpenGBSA paper on an Intel Core i9-9900K (8 cores) and
+an NVIDIA RTX 2080 SUPER, with Amber MMPBSA.py for comparison. Both programs
+read the same Amber topologies and frames, and OpenGBSA ran with
+``amber_compatible``, so both applied the 25 Å Born-radius cutoff.
 
 .. figure:: ../_static/figures/speed_benchmark.png
    :width: 100%
-   :alt: Calculation time for 100 frames on CPU and GPU, OpenGBSA and MMPBSA.py
+   :alt: Calculation time and whole run for 100 frames on CPU and GPU, OpenGBSA and MMPBSA.py
 
-   Calculation time for 100 frames, median of three repeats. On the GPU,
-   OpenGBSA was about 8 and 21 times faster than MMPBSA.py with eight MPI
-   ranks on the two systems. On eight CPU cores MMPBSA.py was faster.
+   (A) Calculation time and (B) whole run from start to exit for 100 frames,
+   median of three repeats. On the GPU the calculation was 8.7 to 23 times
+   faster than MMPBSA.py with eight MPI ranks. With start-up and setup, a
+   100-frame GPU run took 6 s against 7 s for 2OOB and 1GCQ and 11 s against
+   35 s for 3dd2. On eight CPU cores MMPBSA.py was 2.8 to 4.9 times faster.
 
 Logs
 ----

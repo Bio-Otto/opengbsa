@@ -31,7 +31,7 @@ command, what it should print and how long it takes.
      - minutes to hours
      - agreement with recorded results and with Amber MMPBSA.py
 
-.. |unit_tests| replace:: 147
+.. |unit_tests| replace:: 410
 
 Step 1: install and check
 -------------------------
@@ -73,10 +73,10 @@ pytest to the environment:
 
 The repository contains the topologies of the test systems but not their
 trajectories. Without them, the 13 tests that need a trajectory are skipped. On
-a Linux machine with a CUDA GPU the run ends with ``391 passed, 13 skipped``.
+a Linux machine with a CUDA GPU the run ends with ``397 passed, 13 skipped``.
 Without a GPU the test of the CUDA platform is skipped as well; continuous
-integration, which has no GPU, reports ``390 passed, 14 skipped`` on Linux and
-on macOS. No test should fail. The skipped tests and
+integration, which has no GPU, reports ``396 passed, 14 skipped`` on Linux. On
+macOS, where TprParser is not installed, it reports ``393 passed, 15 skipped``. No test should fail. The skipped tests and
 their reasons are listed at the end of the run. To run them as well, download
 the test trajectories (10 GB, Zenodo record
 `10.5281/zenodo.22139199 <https://doi.org/10.5281/zenodo.22139199>`_) from the
@@ -86,11 +86,11 @@ root of the repository and run the tests again:
 
     opengbsa --list-test-data
     opengbsa --fetch-test-data --only core-fixtures
-    python -m pytest test/unit           # 403 passed, 1 skipped
+    python -m pytest test/unit           # 409 passed, 1 skipped
 
 The one remaining test reads an OpenMM System built from the 3dd2 validation
 case. It runs after the data of that case are downloaded (Step 4, 44 MB), and
-then all 404 tests pass.
+then all 410 tests pass.
 
 The data are cached in ``~/.cache/opengbsa`` and linked into ``test/data/``.
 A dropped connection is retried up to five times. If the download still
