@@ -44,7 +44,7 @@ There are two packages:
      - Native Mode: Amber, GROMACS, CHARMM/NAMD and OpenMM inputs, the
        decomposition, the entropy methods and the reports. OpenMM, MDTraj,
        ParmEd, NumPy, SciPy, pandas and the plotting libraries.
-     - 1.4 GB, 134 packages
+     - 1.4 GB, 133 packages
    * - ``opengbsa``
      - ``opengbsa-base`` plus Coordinate Mode (OpenFF, openmmforcefields,
        RDKit, and AmberTools' ``sqm`` for AM1-BCC charges) and the interaction
@@ -70,13 +70,14 @@ brackets add the optional parts:
     pip install "opengbsa[tpr] @ https://github.com/Bio-Otto/opengbsa/releases/download/v\ |release|/opengbsa-\ |release|-py3-none-any.whl"
 
 Without ``[tpr]`` pip installs Native Mode alone; ``[tpr]`` adds GROMACS
-``.tpr`` input (Linux), ``[analysis]`` ProLIF, MDAnalysis and Biopython,
-``[coordinate]`` OpenFF, openmmforcefields and RDKit, and ``[all]`` all three.
+``.tpr`` input (Linux) and ``[analysis]`` ProLIF, MDAnalysis and Biopython.
+Small-molecule ligands in Coordinate Mode need openmmforcefields and, for
+AM1-BCC charges, AmberTools' ``sqm``. Neither is on PyPI, so the
+``[coordinate]`` and ``[all]`` extras cannot be installed with pip; use the
+``opengbsa`` conda package for Coordinate Mode with small-molecule ligands.
 
 pip builds ParmEd from source, which needs a C compiler, and on Python 3.10
-and 3.11 also MDTraj. AM1-BCC charges in Coordinate Mode need AmberTools'
-``sqm``, which is not on PyPI; use the ``opengbsa`` conda package for
-Coordinate Mode. For a GPU, install OpenMM's CUDA platform with
+and 3.11 also MDTraj. For a GPU, install OpenMM's CUDA platform with
 ``pip install "openmm[cuda12]"``.
 
 3. Check the installation

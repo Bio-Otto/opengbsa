@@ -5,7 +5,7 @@ OpenGBSA
 trajectories. All energies are computed with `OpenMM <https://openmm.org>`_, on
 CPUs or on GPUs through CUDA or OpenCL. OpenGBSA reads Amber, GROMACS,
 CHARMM/NAMD and OpenMM input as well as plain PDB files. It is installed with
-one conda command and needs no AmberTools installation.
+one conda command, and its energy calculation needs no AmberTools.
 
 .. figure:: _static/figures/workflow.png
    :align: center
