@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **The bundled PandaMap carries its MIT license and credits its author.** The copy of PandaMap by Pritam Kumar Panda (bioRxiv 2026, doi:10.64898/2026.08.06.743421) now includes its license file, and `THIRD_PARTY_LICENSES.md` describes it and OpenGBSA's changes to it.
+- **The bundled PandaMap moved to `mmgbsa._vendor.pandamap`.** As a top-level `pandamap` package it shared its name with the standalone PandaMap distribution on PyPI, so installing one overwrote the other.
+- The HTML report named the wrong package when the 3D view was missing: it suggested `pip install pandamap`, but the missing package is Biopython.
+- Without RDKit, PandaMap draws the ligand as a projection of its 3D coordinates instead of a 2D structure diagram. It now says so when this happens, and `opengbsa --check-deps` lists RDKit for the 2D ligand diagram and Biopython for the PandaMap figure.
+
 ## [0.0.26] - 2026-12-04
 
 ### Fixed

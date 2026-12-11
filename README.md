@@ -39,9 +39,8 @@ opengbsa --check-deps
 Packages exist for Linux x86-64 and macOS on Apple Silicon, for Python 3.10 to
 3.14, and `opengbsa-base` also for Python 3.15. `opengbsa` installs everything. `opengbsa-base` is the Native Mode core
 without AmberTools, OpenFF, RDKit, ProLIF or MDAnalysis (1.4 GB instead of
-4.3 GB on Linux). The core also installs with pip, from the wheel of the
-release:
-`pip install "opengbsa[tpr] @ https://github.com/Bio-Otto/opengbsa/releases/download/v0.0.26/opengbsa-0.0.26-py3-none-any.whl"`.
+4.3 GB on Linux). The core also installs with pip from PyPI:
+`pip install "opengbsa[tpr]"`.
 For GPUs, match
 the CUDA runtime to the driver (`conda install -c conda-forge "cuda-version=12.9"`
 for a driver that supports CUDA 12.9); see the

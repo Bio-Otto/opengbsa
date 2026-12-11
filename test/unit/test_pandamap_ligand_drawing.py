@@ -9,7 +9,7 @@ import matplotlib  # noqa: E402
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-from pandamap.core import SimpleLigandStructure  # noqa: E402
+from mmgbsa._vendor.pandamap.core import SimpleLigandStructure  # noqa: E402
 
 
 class Atom:
@@ -53,3 +53,17 @@ def test_structure_diagram_separates_atoms_and_hides_carbon_hydrogens():
     assert closest > 10
     # an interaction of a hidden hydrogen points to its carbon
     assert np.allclose(pos["H11"], pos["C1"]) and np.allclose(pos["H21"], pos["C2"])
+
+
+def test_without_rdkit_the_ligand_is_projected_and_the_user_is_told(monkeypatch, capsys):
+    monkeypatch.setitem(__import__("sys").modules, "rdkit", None)
+    lig = ligand()
+    assert lig.depict_2d(["C1", "C2", "O"], [("C1", "C2"), ("C2", "O")]) is None
+    assert "RDKit is not installed" in capsys.readouterr().out
+
+
+def test_bundled_copy_carries_its_licence():
+    from pathlib import Path
+    import mmgbsa._vendor.pandamap as pandamap
+    text = (Path(pandamap.__file__).parent / "LICENSE").read_text()
+    assert "Copyright (c) 2025 Pritam Kumar Panda" in text

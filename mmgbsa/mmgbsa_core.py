@@ -2352,8 +2352,8 @@ class GBSACalculator(GBSAForceManager):
                     self._pandamap_missing_dep_logged = True
                 self._pandamap_disabled = True
                 return None
-            from pandamap import HybridProtLigMapper
-            from pandamap.create_3d_view import create_pandamap_3d_viz
+            from ._vendor.pandamap import HybridProtLigMapper
+            from ._vendor.pandamap.create_3d_view import create_pandamap_3d_viz
             
             if not pdb_file or not Path(pdb_file).exists():
                 print("Warning: No PDB file for PandaMap.")

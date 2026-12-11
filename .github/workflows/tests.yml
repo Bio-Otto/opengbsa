@@ -25,6 +25,7 @@ jobs:
         uses: mamba-org/setup-micromamba@v2
         with:
           environment-name: opengbsa-ci
+          # netcdf4=*=nompi_*: the MPI build of netcdf4 1.6.5 is binary-incompatible with mpi4py 4 and breaks the ParmEd import
           create-args: >-
             -c conda-forge
             python=${{ matrix.python-version }}
@@ -47,6 +48,7 @@ jobs:
             biopython
             setuptools<81
             pytest
+            netcdf4=*=nompi_*
           init-shell: bash
 
       - name: Install TprParser (Linux wheels on PyPI)

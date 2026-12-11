@@ -35,7 +35,7 @@ and the entropy estimate.
     ├── per_residue_heatmap.png                         top residues frame by frame
     ├── interactive_report.html                         all results in one web page
     ├── hotspots.pdb, view_binding.pml                  PyMOL view coloured by contribution
-    │   (with Biopython, which the bundled PandaMap needs)
+    │   (with Biopython, which the bundled PandaMap needs; RDKit draws the ligand as a structure diagram)
     ├── pandamap_interactions.png                       2D map of the ligand's contacts
     ├── structure_3d.html                               3D view of the binding site, shown in the report
     ├── cache/                                          parameterised systems reused within the run

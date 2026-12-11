@@ -1,8 +1,8 @@
 import os
 import sys
 sys.path.insert(0, os.getcwd())
-from pandamap.core import HybridProtLigMapper
-from pandamap.create_3d_view import create_pandamap_3d_viz
+from mmgbsa._vendor.pandamap.core import HybridProtLigMapper
+from mmgbsa._vendor.pandamap.create_3d_view import create_pandamap_3d_viz
 
 output_file = "test_pandamap.html"
 # We need a PDB complex. Let's find one.
