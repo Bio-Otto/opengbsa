@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.0.27] - 2026-12-11
 
 ### Fixed
 - **The bundled PandaMap carries its MIT license and credits its author.** The copy of PandaMap by Pritam Kumar Panda (bioRxiv 2026, doi:10.64898/2026.08.06.743421) now includes its license file, and `THIRD_PARTY_LICENSES.md` describes it and OpenGBSA's changes to it.
