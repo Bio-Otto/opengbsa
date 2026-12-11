@@ -31,7 +31,7 @@ command, what it should print and how long it takes.
      - minutes to hours
      - agreement with recorded results and with Amber MMPBSA.py
 
-.. |unit_tests| replace:: 410
+.. |unit_tests| replace:: 412
 
 Step 1: install and check
 -------------------------

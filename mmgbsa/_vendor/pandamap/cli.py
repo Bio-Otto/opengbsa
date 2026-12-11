@@ -5,8 +5,8 @@ Command-line interface for PandaMap.
 import sys
 import os
 import argparse
-from pandamap.core import HybridProtLigMapper
-from pandamap.create_3d_view import create_pandamap_3d_viz
+from .core import HybridProtLigMapper
+from .create_3d_view import create_pandamap_3d_viz
 
 
 def main():
@@ -43,7 +43,7 @@ def main():
     
     # Handle version flag
     if args.version:
-        from pandamap import __version__
+        from . import __version__
         print(f"PandaMap version {__version__}")
         return 0
     

@@ -56,6 +56,15 @@ the entropy estimate and the free energy, zoomable time series of every term,
 the average terms, the per-residue table and, when Biopython is installed (it
 comes with the ``opengbsa`` conda package and the ``analysis`` extra), a 3D view
 of the binding site drawn by the bundled PandaMap.
+
+PandaMap, by Pritam Kumar Panda, also draws ``pandamap_interactions.png``, a 2D
+map of the ligand's contacts. OpenGBSA bundles a modified copy under its MIT
+license; please cite Panda PK, *PandaMap: A Python Package for Comprehensive
+Visualization of Protein–Ligand Interaction Networks*, bioRxiv 2026,
+https://doi.org/10.64898/2026.08.06.743421, when you use these figures. With
+RDKit installed (it also comes with the ``opengbsa`` conda package and the
+``analysis`` extra) the ligand is drawn as a 2D structure diagram. Without RDKit
+it is drawn as a projection of its 3D coordinates, and the run says so.
 Every plot can be exported with the camera button.
 
 .. figure:: ../_static/figures/html_report.png

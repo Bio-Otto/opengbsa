@@ -1,8 +1,25 @@
 # Third-Party Licenses
 
 OpenGBSA itself is MIT licensed (see [`LICENSE`](LICENSE)). This file
-documents third-party components vendored or bundled with the conda
-package that carry a different license.
+documents the third-party components that OpenGBSA bundles and their
+licenses.
+
+## PandaMap (MIT)
+
+The interaction figure (`pandamap_interactions.png`) and the 3D view of the
+binding site are drawn by a modified copy of
+[PandaMap](https://github.com/pritampanda15/PandaMap) by Pritam Kumar Panda,
+described in Panda PK, *PandaMap: A Python Package for Comprehensive
+Visualization of Protein–Ligand Interaction Networks*, bioRxiv 2026,
+[doi:10.64898/2026.08.06.743421](https://doi.org/10.64898/2026.08.06.743421).
+The copy is in `mmgbsa/_vendor/pandamap/`, with its MIT license in
+`mmgbsa/_vendor/pandamap/LICENSE` (Copyright (c) 2025 Pritam Kumar Panda).
+OpenGBSA's changes: the ligand is laid out as a 2D structure diagram with
+RDKit when RDKit is installed, hydrogens on carbon are not drawn, the title
+names the ligand and the input file, and the update check against PyPI is
+removed. The copy lives inside the `mmgbsa` package, so it does not clash with
+the standalone `pandamap` distribution. It needs Biopython, and the 2D
+structure diagram also needs RDKit.
 
 ## TprParser (GPLv3)
 

@@ -173,6 +173,8 @@ class SimpleLigandStructure:
             from rdkit import Chem
             from rdkit.Chem import rdDepictor
         except ImportError:
+            print("Note: RDKit is not installed, so the ligand in the PandaMap figure is drawn "
+                  "as a projection of its 3D coordinates. Install RDKit for a 2D structure diagram.")
             return None
         try:
             index = {aid: i for i, aid in enumerate(atom_ids)}

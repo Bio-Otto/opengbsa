@@ -2,7 +2,7 @@ Installation
 ============
 
 OpenGBSA is distributed as two conda packages for Linux (x86-64) and macOS
-(Apple Silicon), and as a Python wheel that pip installs. Its energy
+(Apple Silicon), and on PyPI for pip. Its energy
 calculation needs no AmberTools. The tests run on Python 3.10, 3.11, 3.12, 3.13
 and 3.14, and for the Native Mode core also on Python 3.15.
 
@@ -61,20 +61,21 @@ topology of the simulation:
 
     conda create -n opengbsa -c bio-otto -c conda-forge python=3.12 opengbsa-base=\ |release|
 
-**With pip.** The same Native Mode core installs with pip from the wheel
-attached to each GitHub release (OpenGBSA is not on PyPI). The extras in
-brackets add the optional parts:
+**With pip.** The same Native Mode core installs with pip from PyPI. The
+extras in brackets add the optional parts:
 
 .. parsed-literal::
 
-    pip install "opengbsa[tpr] @ https://github.com/Bio-Otto/opengbsa/releases/download/v\ |release|/opengbsa-\ |release|-py3-none-any.whl"
+    pip install "opengbsa[tpr]==\ |release|"
+
+Each GitHub release also carries the wheel and the source distribution.
 
 Without ``[tpr]`` pip installs Native Mode alone; ``[tpr]`` adds GROMACS
-``.tpr`` input (Linux) and ``[analysis]`` ProLIF, MDAnalysis and Biopython.
-Small-molecule ligands in Coordinate Mode need openmmforcefields and, for
-AM1-BCC charges, AmberTools' ``sqm``. Neither is on PyPI, so the
-``[coordinate]`` and ``[all]`` extras cannot be installed with pip; use the
-``opengbsa`` conda package for Coordinate Mode with small-molecule ligands.
+``.tpr`` input (Linux) and ``[analysis]`` ProLIF, MDAnalysis, RDKit and
+Biopython. Small-molecule ligands in Coordinate Mode need OpenFF,
+openmmforcefields and, for AM1-BCC charges, AmberTools' ``sqm``, which is not
+on PyPI. Use the ``opengbsa`` conda package for Coordinate Mode with
+small-molecule ligands.
 
 pip builds ParmEd from source, which needs a C compiler, and on Python 3.10
 and 3.11 also MDTraj. For a GPU, install OpenMM's CUDA platform with

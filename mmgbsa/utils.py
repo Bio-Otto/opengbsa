@@ -220,10 +220,10 @@ DEPENDENCIES = [
     ('TprParser', 'tprparser', 'GROMACS .tpr input'),
     ('openff.toolkit', 'openff-toolkit', 'Coordinate Mode'),
     ('openmmforcefields', 'openmmforcefields', 'Coordinate Mode'),
-    ('rdkit', 'rdkit', 'Coordinate Mode, interaction analysis'),
+    ('rdkit', 'rdkit', 'Coordinate Mode, interaction analysis, 2D ligand diagram in the PandaMap figure'),
     ('prolif', 'prolif', 'interaction analysis'),
     ('MDAnalysis', 'MDAnalysis', 'interaction analysis'),
-    ('Bio', 'biopython', 'PandaMap interaction figure'),
+    ('Bio', 'biopython', 'PandaMap interaction figure and 3D view'),
 ]
 
 

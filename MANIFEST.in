@@ -4,6 +4,7 @@ include mmgbsa/*.yml
 include mmgbsa/*.txt
 include mmgbsa/*.md
 include THIRD_PARTY_LICENSES.md
+include mmgbsa/_vendor/pandamap/LICENSE
 
 prune mmgbsa/core
 prune mmgbsa_results

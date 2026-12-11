@@ -769,7 +769,8 @@ class HTMLReportGenerator:
         """Embed PandaMap HTML output."""
         if not pandamap_html_path or not os.path.exists(pandamap_html_path):
             return "// No PandaMap", ("<div class='alert alert-warning'>The 3D interaction view needs the "
-                                     "optional package PandaMap (<code>pip install pandamap</code>). "
+                                     "optional package Biopython, which the bundled PandaMap uses. It comes with the "
+                                     "<code>opengbsa</code> conda package and the <code>analysis</code> pip extra. "
                                      "Every other part of this report is complete.</div>")
         if not str(pandamap_html_path).lower().endswith(".html"):
             return "// No PandaMap", "<div class='alert alert-warning'>PandaMap output is not an HTML file; 3D panel disabled.</div>"
